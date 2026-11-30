@@ -99,13 +99,13 @@ class RunLog:
             self._f.close()
 
     # ---- hooks called by the simulation ------------------------------
-    # The opening: who made Loom, the maze, and how the notice board works.
+    # The opening: who made Loom Maze, the maze, and how the notice board works.
     def header(self, sim) -> None:
         m = sim.maze
         now = datetime.now()
         when = now.strftime("%d %B %Y at %I:%M %p").lstrip("0").replace(" 0", " ")
-        self.write("This is Loom")
-        self.write("=" * 12)
+        self.write("This is Loom Maze")
+        self.write("=" * len("This is Loom Maze"))
         self.write()
         self.write(f"I am running a maze simulation: {plural(len(sim.buggles), 'buggle', 'buggles')} "
                    f"working together to find their way through a {m.width} by {m.height} "

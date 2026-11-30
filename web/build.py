@@ -1,4 +1,4 @@
-"""Build web/index.html: the browser version of Loom RL.
+"""Build web/index.html: the browser version of Loom Maze.
 
 The page embeds the loomrl package sources and runs them with Pyodide, so the
 browser and terminal versions run identical code. Rebuild after changing loomrl:
@@ -8,7 +8,7 @@ browser and terminal versions run identical code. Rebuild after changing loomrl:
 """
 
 # HOW TO READ THIS FILE
-# The web page is one HTML file that contains the whole Loom program. This script
+# The web page is one HTML file that contains the whole Loom Maze program. This script
 # makes it: it reads template.html, inserts the source code of every loomrl file
 # and of driver.py as text, and writes index.html. When the page opens, Pyodide
 # (Python compiled to run in the browser) writes those texts back out as files

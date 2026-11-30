@@ -1,4 +1,4 @@
-"""Browser driver for Loom RL. Runs inside Pyodide and steps the real
+"""Browser driver for Loom Maze. Runs inside Pyodide and steps the real
 `loomrl` simulation one tick at a time, so the page can animate it."""
 
 # HOW TO READ THIS FILE
@@ -19,7 +19,7 @@ SIZES = {"small": (12, 8, 30), "medium": (20, 12, 50), "large": (30, 18, 80)}
 LOG = "/tmp/loom.log"
 
 
-# One run of Loom inside the page, with an optional naive-board comparison run.
+# One run of Loom Maze inside the page, with an optional naive-board comparison run.
 class Driver:
     def __init__(self, size, seed, buggles, faulty, trust, compare, trails):
         w, h, rounds = SIZES[size]

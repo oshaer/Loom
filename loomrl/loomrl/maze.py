@@ -4,7 +4,7 @@
 # This file builds the maze and answers questions about it: which squares are
 # next to each other, where the walls are, and what the shortest route is.
 #
-# A few words used everywhere in Loom:
+# A few words used everywhere in Loom Maze:
 #   * A "cell" or "square" is one position in the grid, written as a pair of
 #     numbers (x, y). x counts columns from the left, y counts rows from the top,
 #     and both start at 0. So (0, 0) is the top-left corner.

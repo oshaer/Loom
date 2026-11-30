@@ -1,4 +1,4 @@
-"""Plain-English run log for Loom RL. Every run writes one."""
+"""Plain-English run log for Loom Maze. Every run writes one."""
 
 # HOW TO READ THIS FILE
 # This file writes the plain-English log of a run, for readers who are not
@@ -111,14 +111,14 @@ class RunLog:
             self._f.close()
 
     # ---- header ------------------------------------------------------
-    # THE OPENING: who made Loom and when, what this run is, the maze, and how the
+    # THE OPENING: who made Loom Maze and when, what this run is, the maze, and how the
     # buggles learn, in plain words.
     def header(self, sim) -> None:
         m, w = sim.maze, self.write
         now = datetime.now()
         when = f"{now:%B} {now.day}, {now.year} at {now.strftime('%I:%M %p').lstrip('0')}"
-        w("This is Loom")
-        w("=" * 12)
+        w("This is Loom Maze")
+        w("=" * len("This is Loom Maze"))
         w(f"Created by {sim.created_by} on {sim.created_on}.")
         if sim.version_note:
             w(sim.version_note)

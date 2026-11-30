@@ -31,7 +31,7 @@ SIZES = {
 # working options and a --help page.
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="loomrl",
-                                description="Loom RL: buggles learn a maze with shared Q-learning.")
+                                description="Loom Maze: buggles learn a maze with shared Q-learning.")
     p.add_argument("--size", choices=SIZES, default="large",
                    help="maze preset: small 12x8, medium 20x12, large 30x18 (default), huge 48x24")
     p.add_argument("--width", type=int, help="override the preset width")

@@ -73,7 +73,7 @@ def test_every_run_writes_a_plain_english_log(tmp_path, monkeypatch):
     sim.run()
     text = sim.log_path.read_text()
     assert sim.log_path.parent.name == "logs" and sim.log_path.name.startswith("loomrl-")
-    assert text.startswith("This is Loom")
+    assert text.startswith("This is Loom Maze")
     assert text.splitlines()[2] == "Created by Katie Dunbar on November 18, 1996."
     assert text.splitlines()[3] == "This is a version from 2026."
     assert "I am running a reinforcement learning experiment" in text
@@ -193,6 +193,6 @@ def test_view_log_prints_a_log_when_not_in_a_terminal(tmp_path, monkeypatch, cap
     monkeypatch.chdir(tmp_path)
     assert main(["--view-log"]) == 1                      # no logs yet
     (tmp_path / "logs").mkdir()
-    (tmp_path / "logs" / "run.log").write_text("This is Loom\\nCreated by Katie Dunbar\\n")
+    (tmp_path / "logs" / "run.log").write_text("This is Loom Maze\\nCreated by Katie Dunbar\\n")
     assert main(["--view-log"]) == 0
     assert "Created by Katie Dunbar" in capsys.readouterr().out

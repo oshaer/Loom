@@ -5,7 +5,7 @@ run implements the Observer hooks and is passed to Simulation.run().
 """
 
 # HOW TO READ THIS FILE
-# Version 1 of Loom: buggles follow fixed rules, with no learning in the
+# Version 1 of Loom Maze: buggles follow fixed rules, with no learning in the
 # technical sense. Each turn a buggle either makes a random move (with chance
 # epsilon), or follows a short list of rules in order:
 #   1. if it is on the best known route, keep following it;

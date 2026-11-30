@@ -222,7 +222,7 @@ class QBoard:
         #   new estimate = old + step * (target - old)
         # The gap (target - old) is how surprised we are. `step` is the learning rate,
         # scaled down for buggles the team does not trust, so a distrusted buggle can
-        # still speak but the board barely moves. `gamma` discounts the future; Loom
+        # still speak but the board barely moves. `gamma` discounts the future; Loom Maze
         # uses 1.0, so a value is simply minus the turns left.
         future = 0.0 if terminal else self.value(a)
         old = self.Q(s, a)

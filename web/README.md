@@ -1,6 +1,6 @@
-# Loom on the web
+# Loom Maze on the web
 
-`index.html` runs Loom RL in a web browser. It holds the `loomrl` Python sources and runs them
+`index.html` runs Loom Maze in a web browser. It holds the `loomrl` Python sources and runs them
 with [Pyodide](https://pyodide.org), so the browser and terminal versions run the same code.
 Nothing is sent anywhere; the simulation runs on the viewer's device.
 

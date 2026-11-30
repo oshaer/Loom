@@ -5,7 +5,7 @@ GitHub shows README.md on the repository's front page, so the README stays in
 Markdown, the format GitHub expects. The website needs HTML. This script, run
 by the "Publish web version" workflow each time the site is published:
   1. converts README.md to HTML and wraps it in a page styled like the
-     simulation, with a "Run Loom" button: this becomes the site's home page;
+     simulation, with a "Run Loom Maze" button: this becomes the site's home page;
   2. copies the web version (web/index.html) to web/ on the site.
 Because the home page is made from the README at publishing time, the two never
 disagree. On GitHub, the placeholder YOUR-USERNAME/loom is replaced with the
@@ -29,7 +29,7 @@ PAGE = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Loom</title>
+<title>Loom Maze</title>
 <link rel="icon" href="data:,">
 <style>
   :root {{ --bg:#181a1f; --panel:#1f2228; --line:#2e323a; --fg:#e2e6ec; --dim:#969eaa; --green:#66d678;
@@ -96,11 +96,11 @@ def build(out: Path) -> None:
     body = markdown.markdown(text, extensions=["tables", "fenced_code"])
     # Inside the website, the browser version is one click away: point its links there.
     site = re.escape(f"https://{owner.lower()}.github.io/{name}/")
-    body = re.sub(f'<a href="{site}">{site}</a>', '<a href="web/">Run Loom in your browser</a>',
+    body = re.sub(f'<a href="{site}">{site}</a>', '<a href="web/">Run Loom Maze in your browser</a>',
                   body)
     # The README's "Run it in your browser" line becomes the page's big button.
     body = re.sub(r"<p><strong>Run it in your browser:</strong>.*?</p>",
-                  '<p><a class="run" href="web/">Run Loom in your browser &rarr;</a></p>', body)
+                  '<p><a class="run" href="web/">Run Loom Maze in your browser &rarr;</a></p>', body)
     out.mkdir(parents=True, exist_ok=True)
     (out / "index.html").write_text(PAGE.format(body=body, repo=html.escape(repo)),
                                     encoding="utf-8")

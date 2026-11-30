@@ -1,7 +1,7 @@
 """Shared bulletin board: dead ends and the best known path."""
 
 # HOW TO READ THIS FILE
-# In this first version of Loom, the buggles share a simple bulletin board. It
+# In this first version of Loom Maze, the buggles share a simple bulletin board. It
 # holds two kinds of knowledge: squares known to be dead ends, and the shortest
 # complete route anyone has found so far. Every post is kept as a message, which
 # is how the log knows what happened. There is no learning and no trust here; that

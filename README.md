@@ -1,4 +1,4 @@
-# Loom
+# Loom Maze
 
 *Created by Katie Dunbar on November 18, 1996. This is a version from 2026.*
 
@@ -15,8 +15,8 @@ real and can be run.
 
 ## The program
 
-Katie wrote the first version of Loom in the fall of 1996, as a doctoral student at the MIT AI
-Lab, to study how a group of learning programs should decide whose reports to believe. In Loom,
+Katie wrote Loom Maze, the first version of Loom, in the fall of 1996, as a doctoral student at the MIT AI
+Lab, to study how a group of learning programs should decide whose reports to believe. In Loom Maze,
 eight agents, which she called buggles, learn by trial and error to cross a maze. Each turn
 carries a small penalty, so a buggle does well only by reaching the finish quickly, and everything
 the buggles learn is recorded on a single shared board.
@@ -53,7 +53,7 @@ some of its members are wrong and no one knows which.
 - **Explanation for readers outside the field.** Expert systems of the 1980s had made explanation
   part of AI, justifying their advice by describing how it was derived, on the view that trust in
   a system depends on seeing how its results were reached [8]. Learning systems rarely offered a
-  comparable account, because what they learned was held in tables of numbers. Loom brings that
+  comparable account, because what they learned was held in tables of numbers. Loom Maze brings that
   principle to a learning system: each run is paired with a naive board on the same maze with the
   same faulty sensors, so the effect of trust can be seen directly, and the log explains in plain
   English why the team came to trust some buggles and not others, citing the evidence for each
@@ -79,9 +79,9 @@ To read a log, use the **Show log** button on the web page, which can be opened 
 during a run. In the terminal, version 2 offers to open the log when a run ends;
 `python -m loomrl --view-log` opens the most recent log, and `--view-log PATH` opens any other.
 
-## Running Loom on GitHub
+## Running Loom Maze on GitHub
 
-Loom can be run entirely on GitHub, with nothing to install.
+Loom Maze can be run entirely on GitHub, with nothing to install.
 
 - **In the browser.** The web version is published with GitHub Pages at
   https://oshaer.github.io/Loom/ and runs on any computer or phone.
@@ -117,7 +117,7 @@ small steps inside a web page.
 
 One setting is needed once, after the first upload. Under **Settings → Pages → Build and
 deployment**, set **Source** to **GitHub Actions**; the website is then published on every push.
-Its home page is made from this README, and the browser version of Loom is linked from it. The **Run Loom** workflow
+Its home page is made from this README, and the browser version of Loom Maze is linked from it. The **Run Loom** workflow
 and Codespaces need no setup. On a free GitHub account, Pages requires the repository to be public,
 and Codespaces includes a monthly allowance of free hours for each user.
 

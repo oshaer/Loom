@@ -1,6 +1,6 @@
-# Loom RL (loomrl)
+# Loom Maze, version 2 (loomrl)
 
-The reinforcement learning version of Loom. Buggles learn to cross a maze with
+The reinforcement learning version of Loom Maze. Buggles learn to cross a maze with
 **shared, trust-weighted Q-learning**. The original rule-based version (`bugglemaze`)
 is separate and unchanged.
 
@@ -33,7 +33,7 @@ python -m loomrl --seed 1 | cat           # not a terminal: final snapshot only
 
 ## How it learns
 
-| RL term | In Loom |
+| RL term | In Loom Maze |
 |---|---|
 | agent | each buggle |
 | state | the square it stands on |
@@ -73,12 +73,12 @@ or 121x37 with the panel below. Smaller terminals get a warning and a size sugge
 ## Log
 
 Every run writes a plain-English log to `logs/loomrl-<timestamp>.log`, headed "This is
-Loom". It explains the method, reports in groups of 10 rounds (`--log-every N` to change), and ends
+Loom Maze". It explains the method, reports in groups of 10 rounds (`--log-every N` to change), and ends
 with a learning curve and directions for the learned route.
 
 ## Reading the log
 
-When a run ends in a terminal, Loom offers to open its log; press L and Enter. `--show-log` opens
+When a run ends in a terminal, Loom Maze offers to open its log; press L and Enter. `--show-log` opens
 it without asking. To read a log later, `python -m loomrl --view-log` opens the most recent one and
 `--view-log PATH` any other. Long logs open one screen at a time: space for the next page, q to quit.
 

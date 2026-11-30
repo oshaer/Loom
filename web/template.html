@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Loom</title>
+<title>Loom Maze</title>
 <link rel="icon" href="data:,">
 <style>
   :root {
@@ -65,10 +65,10 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Loom</h1>
+    <h1>Loom Maze</h1>
     <p class="made"><span>Created by Katie Dunbar on November 18, 1996.</span><span>This is a version from 2026.</span></p>
-    <p class="intro">Katie Dunbar wrote the first version of Loom in the fall of 1996, as a doctoral student at the
-      MIT AI Lab. Her question was how a group of learning programs should decide whose reports to believe. In Loom,
+    <p class="intro">Katie Dunbar wrote Loom Maze, the first version of Loom, in the fall of 1996, as a doctoral student at the
+      MIT AI Lab. Her question was how a group of learning programs should decide whose reports to believe. In Loom Maze,
       eight agents she called buggles learn by trial and error to cross a maze and post what they find to a shared
       board. Two of them have faulty sensors, and the others are never told which. Each buggle builds a record of how
       often its reports agree with what the others see, and the board weighs every report by that record. Katie wanted
@@ -135,7 +135,7 @@ const DRIVER = __DRIVER__;
 <script>
 /* HOW THIS PAGE WORKS
    1. Load Pyodide, which runs Python inside the browser.
-   2. Write the Loom source files (stored above as text) into Pyodide's file space,
+   2. Write the Loom Maze source files (stored above as text) into Pyodide's file space,
       and create a Driver (see driver.py).
    3. Many times a second (requestAnimationFrame), advance the simulation a few
       ticks and redraw. The maze and panel arrive as text with terminal colour

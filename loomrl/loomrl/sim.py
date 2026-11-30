@@ -1,4 +1,4 @@
-"""Loom RL: buggles learn the maze with shared, trust-weighted Q-learning.
+"""Loom Maze: buggles learn the maze with shared, trust-weighted Q-learning.
 
 Each buggle is an agent. Its state is the square it stands on, its actions
 are the open moves from that square, and it receives a reward of -1 for

@@ -1,4 +1,4 @@
-"""Terminal renderer for Loom RL. Plugs in through sim.Observer; the
+"""Terminal renderer for Loom Maze. Plugs in through sim.Observer; the
 simulation never imports this module."""
 
 # HOW TO READ THIS FILE

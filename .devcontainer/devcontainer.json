@@ -1,5 +1,5 @@
 {
-  "name": "Loom",
+  "name": "Loom Maze",
   "image": "mcr.microsoft.com/devcontainers/python:3.12",
   "postCreateCommand": "pip install --user pytest",
   "customizations": {
