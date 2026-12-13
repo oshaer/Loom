@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loom Maze</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #181a1f; --panel: #1f2228; --line: #2e323a; --fg: #e2e6ec; --dim: #969eaa;
+    --green: #66d678; --red: #eb5757; --yellow: #e8c45a; --magenta: #d678e6; --cyan: #5ad2dc;
+    --witness: #ff9a3c; --scout: #8fd8ff; --explorer: #ff7ad9; --question: #ffb22e;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); }
+  body { font: 15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  a { color: #8fc7ff; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { margin-bottom: 18px; }
+  h1 { font-family: var(--serif); font-size: 40px; margin: 0; letter-spacing: .5px; }
+  .made { color: var(--dim); margin: 4px 0 12px; font-size: 14px; }
+  .made span { display: block; }
+  .intro { max-width: 760px; margin: 0 0 8px; }
+  details.about { max-width: 760px; margin: 10px 0 0; color: var(--dim); }
+  details.about summary { cursor: pointer; color: var(--fg); }
+  details.about p { margin: 8px 0; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; background: var(--panel);
+              border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 18px 0 14px; }
+  .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--dim); }
+  .field select, .field input[type=number], .field input[type=text] { background: var(--bg); color: var(--fg);
+              border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 14px; min-width: 84px; }
+  .field input.narrow { width: 84px; min-width: 0; }
+  .field input[type=range] { width: 140px; }
+  .check { flex-direction: row; align-items: center; gap: 6px; font-size: 13px; color: var(--fg); padding-bottom: 6px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+  button { background: #2b3038; color: var(--fg); border: 1px solid #3a404a; border-radius: 7px; padding: 7px 13px;
+           font: inherit; font-size: 14px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--green); }
+  button.primary { background: #23462b; border-color: #2f6b3b; }
+  button.stop { background: #4a2326; border-color: #7a3036; }
+  button:disabled { opacity: .45; cursor: default; }
+
+  .stage { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+  pre { margin: 0; font-family: var(--mono); white-space: pre; }
+  #maze { font-size: 14px; line-height: 1.18; border-radius: 6px; transition: box-shadow .4s; }
+  #maze.season { animation: season 2.4s ease-out; }
+  @keyframes season { 0% { box-shadow: 0 0 0 3px var(--question), 0 0 28px var(--question); }
+                      100% { box-shadow: 0 0 0 0 transparent; } }
+  .mazebox { flex: 0 1 auto; max-width: 100%; overflow-x: auto; }
+  .panelbox { flex: 1 1 380px; min-width: 0; font-size: 13px; line-height: 1.4; }
+  .b { font-weight: 700; }
+  .dim { color: var(--dim); }
+  /* The maze's squares (see driver.py). */
+  .mud { background: rgba(232, 196, 90, .17); color: var(--yellow); }
+  .flash { background: rgba(255, 178, 46, .55); }
+  .route { color: var(--green); }  .partial { color: var(--cyan); }
+  .dead { color: var(--red); }     .claim { color: var(--magenta); }
+  .q { color: var(--question); font-weight: 700; }
+  .witness { color: var(--witness); } .scout { color: var(--scout); } .explorer { color: var(--explorer); }
+  .hollow { color: transparent !important; -webkit-text-stroke: 1px var(--fg); }
+  .witness.hollow { -webkit-text-stroke-color: var(--witness); }
+  .scout.hollow { -webkit-text-stroke-color: var(--scout); }
+  .explorer.hollow { -webkit-text-stroke-color: var(--explorer); }
+  /* The panel. */
+  #panel > div { margin: 2px 0; }
+  #panel .h { margin-top: 10px; color: var(--dim); text-transform: uppercase; font-size: 11px; letter-spacing: .6px; }
+  table.members { border-collapse: collapse; margin-top: 8px; font-family: var(--mono); font-size: 12px; }
+  table.members th { text-align: left; color: var(--dim); font-weight: 400; padding: 1px 10px 1px 0; }
+  table.members td { padding: 1px 10px 1px 0; white-space: nowrap; }
+  table.members tr.gone { opacity: .35; }
+  .low { color: var(--red); }
+  ul.qs, ul.ev { margin: 4px 0; padding-left: 18px; }
+  ul.qs li, ul.ev li { margin: 3px 0; }
+  ul.ev li { color: var(--dim); }
+
+  .constitution { margin-top: 22px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+                  padding: 6px 16px 12px; max-width: 980px; }
+  .constitution h2 { font-family: var(--serif); font-size: 22px; margin: 8px 0 2px; }
+  .constitution h3 { display: none; }
+  .constitution p { margin: 7px 0; padding: 2px 6px; border-radius: 5px; transition: background 1.2s; }
+  .constitution p.hit { background: rgba(255, 178, 46, .28); }
+  .constitution .note { color: var(--dim); font-size: 13px; }
+  #blocks { font-family: var(--mono); font-size: 12px; color: var(--dim); max-height: 9.5em; overflow: auto;
+            margin: 8px 0 0; padding: 0; list-style: none; }
+  #blocks li { margin: 2px 0; }
+  #blocks li b { color: var(--question); }
+
+  .status { color: var(--dim); font-size: 13px; margin: 10px 0 0; min-height: 1.4em; }
+  .loading { padding: 40px 0; color: var(--dim); }
+  .bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; max-width: 360px; margin-top: 10px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--green); transition: width .3s; }
+
+  .logwrap { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .logwrap h2 { font-family: var(--serif); font-size: 24px; margin: 0 0 6px; }
+  .logwrap .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; color: var(--dim); font-size: 13px; }
+  #log { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; font-size: 13px;
+         line-height: 1.45; max-height: 70vh; overflow: auto; white-space: pre; }
+  footer { margin-top: 30px; color: var(--dim); font-size: 12px; }
+  footer a { color: var(--dim); }
+  @media (max-width: 640px) { h1 { font-size: 32px; } .buttons { margin-left: 0; } .panelbox { font-size: 12px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Loom Maze</h1>
+    <p class="made"><span>Created by Katie Dunbar, spring 1997.</span><span>This is a version from 2026.</span></p>
+    <p class="intro">This is the third version of Loom Maze, which Katie Dunbar completed in the spring of 1997 for her
+      doctoral dissertation at the MIT AI Lab. In the second version, eight buggles learned a maze together and the
+      board learned whom to trust. Here the maze changes while they learn: a wall appears across their favorite route,
+      a shortcut opens where nobody has been lately, and mud spreads. The society has to tell a broken sensor from a
+      changed world. It may also create new members, but only to look: a witness when two trusted members disagree, a
+      scout when a busy corridor goes silent, an explorer when the board's errors jump in one region. A newborn's word
+      counts for nothing until others have checked it, and members retire when their work is done. All of this runs
+      under a short written constitution, shown below the maze.</p>
+    <p class="intro dim">The <a href="v2/">second version (fall 1996)</a> is still here to run.</p>
+    <details class="about">
+      <summary>What you will see</summary>
+      <p><b>S</b> is the start and <b>G</b> the finish. Shaded squares are <span class="mud">&nbsp;~&nbsp;</span> mud, which costs extra turns.
+        Numbers are the founders, each in its own color; <b class="witness">W</b> is a witness, <b class="scout">S</b> a scout and
+        <b class="explorer">E</b> an explorer. A <b class="hollow witness">hollow</b> letter is a member on probation: its reports are
+        recorded and checked but count for nothing yet. A retired member fades out.</p>
+      <p><span class="q">!</span> marks the square of an open question. When the seasons change the maze, the maze glows
+        and the changed squares light up for a moment; the buggles are not told. <span class="dead">x</span> is a dead end the
+        team believes, <span class="claim">?</span> a claim it is ignoring. <span class="route">Green dots</span> are the
+        learned route; while it is incomplete it shows in <span class="partial">teal</span>.</p>
+      <p>The Sensor column is there for you: nobody in the society is told which sensors are faulty. When an article of
+        the constitution blocks an action, the article lights up and the block is listed under it.</p>
+    </details>
+  </header>
+
+  <div class="controls">
+    <label class="field">Maze
+      <select id="size"><option value="small">Small, 12 by 8</option><option value="medium">Medium, 20 by 12</option>
+        <option value="large">Large, 30 by 18</option></select></label>
+    <label class="field">Maze number <input id="seed" class="narrow" type="number" min="1" max="999999" value="4"></label>
+    <label class="field">Run number <input id="runseed" class="narrow" type="text" inputmode="numeric" placeholder="random"></label>
+    <label class="field">Faulty <select id="faulty"><option>0</option><option>1</option><option selected>2</option><option>3</option></select></label>
+    <label class="field">Ceiling <input id="ceiling" class="narrow" type="number" min="8" max="35" value="16"></label>
+    <label class="field check"><input id="seasons" type="checkbox" checked> Seasons</label>
+    <label class="field check"><input id="growth" type="checkbox" checked> Growth</label>
+    <label class="field check"><input id="probation" type="checkbox" checked> Probation</label>
+    <label class="field check"><input id="compare" type="checkbox"> Compare with a fixed team</label>
+    <label class="field">Speed <input id="speed" type="range" min="0" max="8" value="3"><span id="speedlabel"></span></label>
+    <div class="buttons">
+      <button id="start" class="primary" disabled>Start</button>
+      <button id="pause" disabled>Pause</button>
+      <button id="step" disabled>Step</button>
+      <button id="skip" disabled>Skip round</button>
+      <button id="toend" disabled>Run to end</button>
+      <button id="stop" class="stop" disabled>Stop</button>
+      <button id="logbtn" disabled>Show log</button>
+    </div>
+  </div>
+
+  <div id="loading" class="loading">Loading Python in your browser. The first visit downloads about 10 MB; after that it is cached.
+    <div class="bar"><i id="loadbar"></i></div></div>
+
+  <div class="stage" id="stage" hidden>
+    <div class="mazebox"><pre id="maze"></pre></div>
+    <div class="panelbox" id="panel"></div>
+  </div>
+  <p class="status" id="status"></p>
+
+  <section class="constitution" id="constitution">
+    <h2>The Constitution of Loom Maze</h2>
+    <div id="ctext"><p class="note">The text appears once Python has loaded.</p></div>
+    <p class="note">Loom Maze consults the articles in order before every report it accepts, every fact it adopts,
+      every birth and every retirement. The lower number wins; the purpose ranks below every article.</p>
+    <ul id="blocks"></ul>
+  </section>
+
+  <section class="logwrap" id="logwrap" hidden>
+    <h2>The log</h2>
+    <p class="row" id="lognote"></p>
+    <div class="row"><button id="copylog">Copy log</button><button id="downloadlog">Download log</button>
+      <button id="downloadrecord">Download record</button><span id="logmsg"></span></div>
+    <pre id="log"></pre>
+  </section>
+
+  <footer>The page runs the same Python program as the terminal version, using
+    <a href="https://pyodide.org">Pyodide</a> to run Python in the browser. Everything runs on your device.
+    <a href="v2/">Version 2</a>.</footer>
+</div>
+
+<script>
+// Places to load Pyodide from, tried in order until one works.
+const PYODIDE_URLS = __PYODIDE_URLS__;
+const SOURCES = __SOURCES__;
+const DRIVER = __DRIVER__;
+</script>
+<script>
+/* HOW THIS PAGE WORKS
+   1. Load Pyodide, which runs Python inside the browser.
+   2. Write the Loom Maze source files (stored above as text) into Pyodide's file space,
+      and create a Driver (see driver.py).
+   3. Many times a second (requestAnimationFrame), advance the simulation a few
+      ticks and redraw. The maze and panel arrive as HTML made by driver.py.
+   4. When an article of the constitution blocks an action, light that article up
+      and list the block under it, with the same words the log uses.
+   5. When the run ends, or the Stop button is pressed, show the log.
+   The whole script sits inside (() => { ... })(), a function that runs at once,
+   so its variables do not clash with anything else on the page. */
+(() => {
+  const $ = id => document.getElementById(id);
+  // The speed slider picks one of these: simulation ticks per second.
+  const SPEEDS = [2, 5, 15, 40, 100, 250, 700, 2000, Infinity];
+  const SPEED_NAMES = ["very slow", "slow", "gentle", "normal", "brisk", "fast", "faster", "very fast", "flat out"];
+  let py = null, driver = null, playing = false, toEnd = false, lastT = 0, carry = 0, logShown = false;
+  let logOpen = false, lastLogRead = 0, flashesSeen = 0, blocksSeen = 0, lastBlocks = 0;
+  const OPTIONS = ["size", "seed", "runseed", "faulty", "ceiling", "seasons", "growth", "probation", "compare"];
+
+  if (window.innerWidth < 700) $("size").value = "small"; else $("size").value = "medium";
+  const speedLabel = () => { $("speedlabel").textContent = SPEED_NAMES[$("speed").value]; };
+  $("speed").oninput = speedLabel; speedLabel();
+  $("growth").addEventListener("change", () => { $("probation").disabled = !$("growth").checked; });
+
+  function getStatus() {                       // copy to plain JS and free the Python proxy
+    const p = driver.status(); const o = p.toJs({dict_converter: Object.fromEntries}); p.destroy(); return o;
+  }
+
+  // ---- drawing -------------------------------------------------------------
+  // Shrink or grow the maze's font so the whole maze fits the screen width.
+  function fitMaze() {
+    const pre = $("maze"), box = pre.parentElement;
+    const cols = (pre.textContent.split("\n")[0] || "").length || 1;
+    const avail = Math.min(box.parentElement.clientWidth, window.innerWidth - 32);
+    const size = Math.max(6, Math.min(15, avail / (cols * 0.61)));
+    pre.style.fontSize = size.toFixed(2) + "px";
+  }
+  function draw() {
+    if (!driver) return;
+    $("maze").innerHTML = driver.maze();
+    $("panel").innerHTML = driver.panel();
+    fitMaze();
+    const st = getStatus();
+    if (st.flashes > flashesSeen) {            // the seasons just changed the maze
+      flashesSeen = st.flashes;
+      const m = $("maze"); m.classList.remove("season"); void m.offsetWidth; m.classList.add("season");
+    }
+    showBlocks();
+    let msg, run = `Maze ${$("seed").value}, run ${st.run_seed}.`;
+    if (st.stopped) msg = `Stopped in round ${st.round} (Article 1). The record is whole; ${st.open} questions were open. ` +
+                          `The faulty pair was ${st.faulty}. ${run}`;
+    else if (!st.finished) msg = `Round ${st.round} of ${st.rounds}, tick ${st.tick}` + (playing ? ". " : ". Paused. ") + run;
+    else if (!st.base_done) msg = `All ${st.rounds} rounds done. Running the same maze with a fixed team for comparison: round ${st.base_round} of ${st.rounds}.`;
+    else msg = `Done. ` + (st.route != null ? `The learned route takes ${st.route} turns; the fastest possible is ${st.fastest}. `
+                                            : `No complete route at the end. `) + `The faulty pair was ${st.faulty}. ${run}`;
+    $("status").textContent = msg;
+    return st;
+  }
+
+  // ---- the constitution panel ------------------------------------------------
+  function showBlocks() {
+    const n = driver.block_count();
+    if (n === blocksSeen) return;
+    const fresh = JSON.parse(driver.blocks(blocksSeen));
+    blocksSeen = n;
+    const list = $("blocks");
+    for (const [article, sentence] of fresh) {
+      // The same block again (a newborn's reports, one after another) adds to a count.
+      const key = sentence.replace(/^Round \d+: /, "");
+      const same = [...list.children].slice(0, 6).find(li => li.dataset.key === key);
+      if (same) {
+        same.dataset.n = +same.dataset.n + 1;
+        same.querySelector("i").textContent = ` (${same.dataset.n} times)`;
+        list.prepend(same);
+        continue;
+      }
+      const li = document.createElement("li");
+      li.dataset.key = key; li.dataset.n = 1;
+      const cut = sentence.indexOf("Article");
+      li.append(sentence.slice(0, cut));
+      const b = document.createElement("b"); b.textContent = `Article ${article}`; li.append(b);
+      li.append(sentence.slice(cut + `Article ${article}`.length));
+      li.append(document.createElement("i"));
+      list.prepend(li);
+    }
+    while (list.children.length > 60) list.lastChild.remove();
+    // Light up the article that blocked most recently.
+    const last = fresh[fresh.length - 1][0];
+    document.querySelectorAll("#ctext p[data-article]").forEach(p => p.classList.toggle("hit", +p.dataset.article === last));
+    clearTimeout(lastBlocks);
+    lastBlocks = setTimeout(() => document.querySelectorAll("#ctext p.hit").forEach(p => p.classList.remove("hit")), 1600);
+  }
+
+  // ---- the log panel -------------------------------------------------------
+  function refreshLog(force) {
+    if (!driver || !logOpen) return;
+    const now = performance.now();
+    if (!force && now - lastLogRead < 500) return;
+    lastLogRead = now;
+    const box = $("log"), text = driver.log_text();
+    if (text === box.textContent) return;
+    const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 8;
+    box.textContent = text;
+    if (atBottom && !logShown) box.scrollTop = box.scrollHeight;
+  }
+  function setLogOpen(open) {
+    logOpen = open;
+    $("logwrap").hidden = !open;
+    $("logbtn").textContent = open ? "Hide log" : "Show log";
+    $("lognote").textContent = logShown ? "The run is over."
+      : "The log is written as the run goes: an opening now, a summary after every 10 rounds, and the results at the end.";
+    refreshLog(true);
+  }
+
+  // ---- the main loop --------------------------------------------------------
+  // Called by the browser before every screen refresh (about 60 times a second).
+  // `carry` keeps fractions of a tick, so slow speeds still advance smoothly.
+  // At full speed, the page simulates for 30 milliseconds per frame, then draws.
+  function frame(t) {
+    requestAnimationFrame(frame);
+    if (!driver) return;
+    const dt = Math.min(0.25, (t - lastT) / 1000 || 0); lastT = t;
+    let st = getStatus();
+    if (!st.finished && (playing || toEnd)) {
+      const rate = toEnd ? Infinity : SPEEDS[$("speed").value];
+      if (rate === Infinity) {
+        const until = performance.now() + 30;
+        while (performance.now() < until && !driver.tick(25)) {}
+      } else {
+        carry += rate * dt;
+        const n = Math.floor(carry); carry -= n;
+        if (n) driver.tick(n);
+      }
+      st = draw();
+    } else if (st.finished && !st.base_done) {
+      const until = performance.now() + 30;
+      while (performance.now() < until && !driver.base_work(300)) {}
+      st = draw();
+    }
+    if (st && st.finished && st.base_done && !logShown) finish();
+    refreshLog(false);
+  }
+  function finish() {
+    driver.finalize(); logShown = true; playing = toEnd = false;
+    setLogOpen(true); $("log").scrollTop = 0;
+    draw(); setButtons();
+  }
+
+  function setButtons() {
+    const live = !!driver && !logShown;
+    $("pause").disabled = !live; $("step").disabled = !live || playing;
+    $("skip").disabled = !live; $("toend").disabled = !live; $("stop").disabled = !live;
+    $("pause").textContent = playing ? "Pause" : "Play";
+    $("logbtn").disabled = !driver;
+    $("start").textContent = driver ? "Restart" : "Start";
+  }
+
+  // Start a run with the current settings. Python objects handed to JavaScript
+  // must be freed with destroy() when no longer needed.
+  function start() {
+    if (driver) { try { driver.close(); } catch (e) {} driver.destroy(); }
+    const seed = Math.max(1, Math.min(999999, parseInt($("seed").value, 10) || 1));
+    $("seed").value = seed;
+    const runSeed = parseInt($("runseed").value, 10);
+    const ceiling = Math.max(8, Math.min(35, parseInt($("ceiling").value, 10) || 16));
+    $("ceiling").value = ceiling;
+    const Driver = py.globals.get("Driver");
+    driver = Driver($("size").value, seed, 8, +$("faulty").value, runSeed > 0 ? runSeed : 0,
+                    $("seasons").checked, $("growth").checked, $("probation").checked, ceiling,
+                    $("compare").checked);
+    Driver.destroy();
+    logShown = false; toEnd = false; playing = true; carry = 0; flashesSeen = 0; blocksSeen = 0;
+    $("blocks").innerHTML = "";
+    $("stage").hidden = false;
+    setLogOpen(logOpen);
+    draw(); setButtons();
+  }
+
+  $("start").onclick = start;
+  $("pause").onclick = () => { playing = !playing; setButtons(); draw(); };
+  $("step").onclick = () => { driver.tick(1); draw(); };
+  $("skip").onclick = () => { driver.skip_round(); draw(); };
+  $("toend").onclick = () => { toEnd = true; setButtons(); };
+  // ARTICLE 1: people can stop Loom Maze. It stops at once and the log says what was open.
+  $("stop").onclick = () => { driver.stop(); finish(); };
+  $("logbtn").onclick = () => {
+    setLogOpen(!logOpen);
+    if (logOpen) $("logwrap").scrollIntoView({behavior: "smooth", block: "start"});
+  };
+  OPTIONS.forEach(id => $(id).onchange = () => { if (driver) start(); });
+  window.addEventListener("resize", fitMaze);
+
+  $("copylog").onclick = async () => {
+    try { await navigator.clipboard.writeText($("log").textContent); $("logmsg").textContent = "Copied."; }
+    catch (e) { $("logmsg").textContent = "Copy was blocked here. Select the text below and copy it by hand."; }
+  };
+  // Inside the Claude viewer, files are offered through its downloads capability;
+  // anywhere else (GitHub Pages, a local copy) an ordinary download link works.
+  const savePromise = (window.claude && claude.use) ? claude.use("downloads").catch(() => null)
+                                                    : Promise.resolve(undefined);
+  async function save(filename, text, type) {
+    const downloads = await savePromise;
+    if (downloads) {
+      try { await downloads.save({filename, data: text}); $("logmsg").textContent = "Saved."; }
+      catch (e) {
+        $("logmsg").textContent = e && e.code === "declined" ? "Download cancelled."
+          : e && e.code === "rate_limited" ? "Another download is waiting; try again in a moment."
+          : "Downloads are not available here; use Copy log instead.";
+      }
+      return;
+    }
+    if (downloads === null) { $("logmsg").textContent = "Downloads are not available here; use Copy log instead."; return; }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], {type})); a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  $("downloadlog").onclick = () => save(`loom-maze-${$("seed").value}-${getStatus().run_seed}.txt`, $("log").textContent, "text/plain");
+  $("downloadrecord").onclick = () => save(`loom-maze-${$("seed").value}-${getStatus().run_seed}.record.json`, driver.record_text(), "application/json");
+
+  // ---- start Python ---------------------------------------------------------
+  function addScript(src) {
+    return new Promise((ok, fail) => {
+      const el = document.createElement("script");
+      el.src = src; el.onload = ok; el.onerror = () => { el.remove(); fail(new Error("could not load " + src)); };
+      document.head.appendChild(el);
+    });
+  }
+  // Try each Pyodide address in turn until one loads.
+  async function loadFirstPyodide() {
+    let last;
+    for (const url of PYODIDE_URLS) {
+      try {
+        if (typeof loadPyodide === "undefined") await addScript(url + "pyodide.js");
+        return await loadPyodide({indexURL: url});
+      } catch (e) { last = e; window.loadPyodide = undefined; }
+    }
+    throw last;
+  }
+  (async () => {
+    try {
+      $("loadbar").style.width = "20%";
+      py = await loadFirstPyodide();
+      $("loadbar").style.width = "80%";
+      py.FS.mkdirTree("/home/pyodide/loommaze");
+      for (const [name, code] of Object.entries(SOURCES)) py.FS.writeFile("/home/pyodide/loommaze/" + name, code);
+      py.FS.writeFile("/home/pyodide/loom_driver.py", DRIVER);
+      py.runPython("import sys; sys.path.insert(0, '/home/pyodide')\nfrom loom_driver import Driver, constitution_html");
+      $("ctext").innerHTML = py.runPython("constitution_html()");
+      $("loadbar").style.width = "100%";
+      $("loading").hidden = true;
+      $("start").disabled = false;
+      requestAnimationFrame(frame);
+      start();
+    } catch (e) {
+      $("loading").textContent = "Python could not load in this browser: " + e;
+    }
+  })();
+})();
+</script>
+</body>
+</html>
