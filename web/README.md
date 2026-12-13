@@ -24,8 +24,9 @@ code. Nothing is sent anywhere; the simulation runs on the viewer's device.
 | `build.py` | puts the sources into a template to make a page; `--version` picks which |
 
 On the version 3 page: choose a maze size and number, a run number (empty means a fresh one,
-and so a fresh faulty pair), the number of faulty founders and the ceiling, and turn seasons,
-growth and probation on or off. **Play/Pause**, **Step**, **Skip round** and **Run to end**
+and so a fresh faulty pair), the number of faulty founders, the ceiling and the number of seasons
+(0 to 5), and turn growth and probation on or off. When a season changes the maze, a banner over
+the maze says what changed, and the panel keeps a list of every change. **Play/Pause**, **Step**, **Skip round** and **Run to end**
 control the run; **Speed** sets ticks per second. **Stop** ends the run at once, as Article 1
 of the constitution asks: the log is finished with the questions that were open, and the record
 can be downloaded. When an article blocks an action, it lights up in the Constitution panel and

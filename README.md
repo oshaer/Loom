@@ -46,14 +46,38 @@ Version 3 lives in `loommaze/`. Run it with `cd loommaze && python -m loommaze -
 ### Seasons
 
 A maze that never changes lets a team learn it once and stop paying attention. In version 3 the
-maze changes twice during a run, and nobody tells the buggles. By default the changes come at
-rounds 30 and 60 of the 80-round large maze (three eighths and six eighths of the way through
-any run). Each season does three things. A wall appears across the route the team has used most.
+maze changes during a run, and nobody tells the buggles. Each change happens at the start of a
+*season* round, and the maze holds still in between. `--seasons N` sets how many seasons a run
+has (0 for none). They are spread evenly: the run is cut into 3N + 2 equal parts, which gives the
+team three parts to learn before the first change, three between changes, and two after the last
+change to recover. The default is two seasons, three eighths and six eighths of the way through:
+rounds 30 and 60 of the 80-round large maze, and rounds 19 and 38 of the 50-round medium maze. A
+short run holds fewer, because each change must leave the team at least two rounds. Each season
+does three things. A wall appears across the route the team has used most.
 A wall disappears somewhere nobody has visited lately, which opens a shortcut that only an
 explorer will find. One square on the route turns to mud that costs three extra turns, and with
 `--mud-spread` the mud can spread along the route one square a round. Every change is drawn from
-the maze number, so the same maze number and run number give the same seasons. `--seasons off`
-turns them off, and `--season-rounds` moves them.
+the maze number, so the same maze number and run number give the same seasons. `--seasons 0`
+(or `off`) turns them off, and `--season-rounds 20,45` puts them at exact rounds.
+
+### How long a run lasts
+
+A run always lasts its full number of rounds: 30 for the small maze, 50 for the medium, 80 for
+the large and 150 for the huge (`--rounds` sets any other number). It does not stop when the
+buggles find the fastest route, for two reasons. Nobody tells them the fastest route, so they
+cannot know when they have found it; only the program, acting as referee, knows the answer, and
+it uses it only to judge. And the maze may change later, so a route that is fastest now may be
+blocked at the next season. The log notes the round when the learned route first matched the
+fastest possible one, and the round it matched again after each change.
+
+The referee finds the fastest possible route with Dijkstra's algorithm on the real maze, at the
+start and again after every change. The buggles' own route is the one their shared estimates
+point to: from the start, take the move with the best estimate, and repeat. When the two have the
+same length, the buggles have learned the fastest way through without being told it.
+
+On the web page, a banner over the maze says what changed whenever a season comes, and the panel
+keeps a list of every change so far, with the fastest possible trip before and after. The
+terminal panel shows the same, more briefly.
 
 ### A broken sensor or a changed world
 
@@ -321,7 +345,8 @@ python -m loommaze --size medium                 # 20x12 maze, 50 rounds, season
 python -m loommaze                               # large 30x18 maze, 80 rounds, seasons at 30 and 60
 python -m loommaze --seed 4 --run-seed 7         # repeat a run exactly, faulty pair included
 python -m loommaze --probation off               # newborns count at once
-python -m loommaze --growth off --seasons off    # a fixed team in a fixed maze
+python -m loommaze --seasons 4                   # four changes, spread evenly over the run
+python -m loommaze --growth off --seasons 0      # a fixed team in a fixed maze
 python -m loommaze --constitution                # print the constitution
 python -m loommaze.experiments                   # the experiments, about three minutes
 ```
@@ -332,8 +357,8 @@ Each default is an option, listed by `--help`: eight founders with two faulty (`
 `--faulty`), a ceiling of sixteen (`--ceiling`), a dispute threshold of 0.6 (`--dispute-trust`),
 silence after ten rounds (`--silence-window`), surprise at twice the usual error
 (`--surprise-factor`), five checks on probation (`--probation-checks`), retirement after fifteen
-idle rounds (`--retire-idle`), and seasons at three eighths and six eighths of the run
-(`--season-rounds`). `--fault systematic` gives the faulty pair sensors that are wrong the same
+idle rounds (`--retire-idle`), and two seasons, at three eighths and six eighths of the run
+(`--seasons`, `--season-rounds`). `--fault systematic` gives the faulty pair sensors that are wrong the same
 way every time, which is what the probation experiment uses.
 
 ## Running Loom Maze on GitHub
@@ -344,8 +369,8 @@ Loom Maze can be run entirely on GitHub, with nothing to install.
   https://oshaer.github.io/Loom/ and runs on any computer or phone.
 - **From the Actions tab.** Open **Actions**, choose **Run Loom**, and click **Run workflow**. A
   form sets the version, maze size, maze number, number of buggles, number of faulty buggles, and
-  whether trust is used, and for version 3 the run number and whether seasons, growth and
-  probation are on. GitHub runs the simulation, usually within a minute, and the results page
+  whether trust is used, and for version 3 the run number, the number of seasons, and whether
+  growth and probation are on. GitHub runs the simulation, usually within a minute, and the results page
   shows the full log and the final maze. The log can also be downloaded under **Artifacts**.
 - **In a Codespace.** The **Open in GitHub Codespaces** button above opens the repository in a
   complete programming environment in the browser, with Python ready. In its terminal,

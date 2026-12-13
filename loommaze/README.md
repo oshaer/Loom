@@ -12,7 +12,8 @@ python -m loommaze --size medium               # 20x12 maze, 50 rounds, seasons 
 python -m loommaze                             # large 30x18 maze, 80 rounds, seasons at 30 and 60
 python -m loommaze --seed 4 --run-seed 7       # repeat a run exactly, faulty pair included
 python -m loommaze --probation off             # newborns count at once
-python -m loommaze --growth off --seasons off  # a fixed team in a fixed maze
+python -m loommaze --seasons 4                 # four changes, spread evenly over the run
+python -m loommaze --growth off --seasons 0    # a fixed team in a fixed maze
 python -m loommaze --constitution              # print the constitution
 python -m loommaze.experiments                 # the experiments (about three minutes)
 python -m pytest -q                            # the tests
@@ -53,7 +54,7 @@ Update after each move: `Q(s,a) += alpha * w * (reward + gamma * max Q(s',.) - Q
 
 ## Sizes
 
-| `--size` | maze | default rounds | seasons at |
+| `--size` | maze | default rounds | two seasons at |
 |---|---|---|---|
 | small | 12x8 | 30 | 11, 22 |
 | medium | 20x12 | 50 | 19, 38 |

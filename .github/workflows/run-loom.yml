@@ -37,9 +37,10 @@ on:
         required: false
         default: ""
       seasons:
-        description: "The maze changes during the run (version 3)"
-        type: boolean
-        default: true
+        description: "How many times the maze changes during the run (version 3; 0 for never)"
+        type: choice
+        options: ["0", "1", "2", "3", "4", "5"]
+        default: "2"
       growth:
         description: "The society may create and retire members (version 3)"
         type: boolean
@@ -82,7 +83,7 @@ jobs:
             RUNARG=""
             if [ -n "$RUN_SEED" ]; then RUNARG="--run-seed $RUN_SEED"; fi
             python -m loommaze --size "$SIZE" --founders "$BUGGLES" --faulty "$FAULTY" \
-              --seasons "$(onoff "$SEASONS")" --growth "$(onoff "$GROWTH")" \
+              --seasons "$SEASONS" --growth "$(onoff "$GROWTH")" \
               --probation "$(onoff "$PROBATION")" $TRUSTARG $SEEDARG $RUNARG \
               --watch none --no-color --log logs/loom.log | tee snapshot.txt
           elif [[ "$VERSION" == loomrl* ]]; then
