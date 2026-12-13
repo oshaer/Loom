@@ -7,7 +7,7 @@
       "extensions": ["ms-python.python"]
     },
     "codespaces": {
-      "openFiles": ["README.md", "loomrl/loomrl/board.py"]
+      "openFiles": ["README.md", "loommaze/loommaze/constitution.py"]
     }
   }
 }
