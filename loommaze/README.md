@@ -1,35 +1,39 @@
-# Loom Maze, version 2 (loommaze)
+# Loom Maze, version 3 (loommaze)
 
-The reinforcement learning version of Loom Maze. Buggles learn to cross a maze with
-**shared, trust-weighted Q-learning**. The original rule-based version (`bugglemaze`)
-is separate and unchanged.
-
-## What is new for 1996 (Katie Dunbar's version)
-
-Shared Q-tables between agents were already published (Tan, ICML 1993). This version adds
-three things that would have been unusual at the time:
-
-1. **Trust-weighted sharing.** Two buggles (`--faulty N`) have faulty sensors: they misreport
-   mud, report imaginary finishes, and post false dead ends. The team is never told which.
-   Every report is checked against other buggles' latest report for the same move (one vote
-   per buggle, weighted by trust). Agreement raises trust, disagreement lowers it, and each
-   report moves the estimates by `alpha x trust^2`. Where trusted buggles have already seen
-   a move, a contradicting report is set aside.
-2. **A blackboard that holds facts as well as estimates.** Buggles post symbolic claims
-   ("this square is a dead end"). A claim becomes a fact only once trusted support reaches a
-   threshold; buggles then avoid that square. Any trusted buggle standing on a claimed square
-   checks it; false claims are removed and their authors lose trust.
-3. **Explanation for non-experts.** The plain-English log explains the method, reports each
-   change in trust with its evidence, lists who the team trusted, and compares the run with a
-   **naive board** on the same maze (every report counts in full, every claim believed). The
-   comparison runs by default; `--no-compare` skips it, `--no-trust` runs only the naive board.
+The growing society, completed by Katie Dunbar in the spring of 1997 for her dissertation.
+Buggles learn to cross a maze with **shared, trust-weighted Q-learning**, as in version 2
+(`loomrl`, unchanged). In version 3 the maze changes while they learn, the team becomes a society
+that creates members when it needs to know something and retires them when the question is
+settled, and everything it does is checked against a short written constitution. The top-level
+README describes the ideas and the experiments; this page is a guide to the package.
 
 ```
-python -m loommaze                          # large 30x18 maze, 8 buggles, 80 rounds
-python -m loommaze --size huge              # 48x24, 150 rounds
-python -m loommaze --size medium --values --trails --watch 1,10,last
-python -m loommaze --seed 1 | cat           # not a terminal: final snapshot only
+python -m loommaze --size medium               # 20x12 maze, 50 rounds, seasons at rounds 19 and 38
+python -m loommaze                             # large 30x18 maze, 80 rounds, seasons at 30 and 60
+python -m loommaze --seed 4 --run-seed 7       # repeat a run exactly, faulty pair included
+python -m loommaze --probation off             # newborns count at once
+python -m loommaze --growth off --seasons off  # a fixed team in a fixed maze
+python -m loommaze --constitution              # print the constitution
+python -m loommaze.experiments                 # the experiments (about three minutes)
+python -m pytest -q                            # the tests
 ```
+
+## What is new in version 3
+
+| idea | where | option |
+|---|---|---|
+| Seasons: a wall across the busiest route, a shortcut where nobody has been, spreading mud | `seasons.py` | `--seasons`, `--season-rounds`, `--season-mud`, `--mud-spread` |
+| Dated reports; older ones count for less | `board.py`, `report` | `--decay` |
+| A changed world (clustered disagreement) or a faulty sensor (scattered disagreement) | `board.py`, `review` | `--cluster-window`, `--cluster-min` |
+| Births for a dispute (witness W), a silence (scout S) or a surprise (explorer E), one a round | `society.py`, `_open_questions`, `_give_birth` | `--growth`, `--dispute-trust`, `--silence-window`, `--surprise-factor` |
+| Probation: a newborn's word counts for nothing until checked by others | `society.py`, `confirm`; `board.py` | `--probation`, `--probation-checks` |
+| Retirement when idle and the question is closed; never for disagreeing | `society.py`, `can_retire` | `--retire-idle` |
+| A ceiling on the society's size | `society.py`, `_make_room` | `--ceiling` |
+| The constitution, with one check per article, consulted in rank order | `constitution.py` | `--constitution` |
+| A fresh faulty pair each run, from a run number that is printed and logged | `sim.py` | `--run-seed` |
+| Ctrl-C ends the run cleanly, saves the record and logs the open questions (Article 1) | `sim.py`, `run` and `stop` | `--record` |
+
+`--help` lists every option with its default.
 
 ## How it learns
 
@@ -40,51 +44,20 @@ python -m loommaze --seed 1 | cat           # not a terminal: final snapshot onl
 | action | an open move to a neighbouring square |
 | reward | -1 per turn; mud costs extra turns, so extra penalty |
 | episode | a round: every buggle starts again at the start |
-| Q-table | the notice board, shared by all buggles |
+| Q-table | the notice board, shared by all members |
 | exploration | epsilon-greedy random moves, decaying each round |
 | optimistic initialisation | untried moves start at 0, so buggles seek them out |
 
-Update after each move: `Q(s,a) += alpha * (reward + gamma * max Q(s',.) - Q(s,a))`.
-With gamma = 1, a settled value is minus the number of turns to the finish.
-The **learned route** is what you get by following the best tried move from the start.
+Update after each move: `Q(s,a) += alpha * w * (reward + gamma * max Q(s',.) - Q(s,a))`, where
+`w` is the square of the author's trust, and zero while it is on probation.
 
 ## Sizes
 
-| `--size` | maze | default rounds |
-|---|---|---|
-| small | 12x8 | 30 |
-| medium | 20x12 | 50 |
-| large (default) | 30x18 | 80 |
-| huge | 48x24 | 150 |
+| `--size` | maze | default rounds | seasons at |
+|---|---|---|---|
+| small | 12x8 | 30 | 11, 22 |
+| medium | 20x12 | 50 | 19, 38 |
+| large (default) | 30x18 | 80 | 30, 60 |
+| huge | 48x24 | 150 | 56, 112 |
 
-The large maze needs a terminal about 172 columns wide for maze and panel side by side,
-or 121x37 with the panel below. Smaller terminals get a warning and a size suggestion.
-
-## Options
-
-`--size --width --height --buggles --faulty --no-trust --no-compare --rounds --max-steps --epsilon --epsilon-decay --alpha
---gamma --loops --mud --seed --watch --speed --trails --values --color --no-color --log
---log-every --view-log --show-log`
-
-`--values` shades each explored square by the board's estimate of turns to the finish
-(darker = closer). `--speed` is ticks per second while watching; the screen redraws at most
-30 times a second.
-
-## Log
-
-Every run writes a plain-English log to `logs/loommaze-<timestamp>.log`, headed "This is
-Loom Maze". It explains the method, reports in groups of 10 rounds (`--log-every N` to change), and ends
-with a learning curve and directions for the learned route.
-
-## Reading the log
-
-When a run ends in a terminal, Loom Maze offers to open its log; press L and Enter. `--show-log` opens
-it without asking. To read a log later, `python -m loommaze --view-log` opens the most recent one and
-`--view-log PATH` any other. Long logs open one screen at a time: space for the next page, q to quit.
-
-## Files
-
-`maze.py` maze and fastest route · `board.py` blackboard: estimates, facts, trust ·
-`sim.py` agents and Q-learning · `runlog.py` the log · `logview.py` reading logs ·
-`ascii_view.py` terminal view
-(the simulation never imports it).
+The large maze needs a terminal about 172 columns wide for maze and panel side by side.
