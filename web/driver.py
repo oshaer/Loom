@@ -20,6 +20,7 @@ from loommaze.board import BLOCKED
 from loommaze.constitution import ARTICLE_NAMES, CONSTITUTION
 from loommaze.maze import Maze
 from loommaze.runlog import RunLog
+from loommaze.seasons import describe
 from loommaze.sim import AT_GOAL, Simulation
 
 # Maze presets for the page: (width, height, rounds). LOG is where the log is
@@ -255,12 +256,7 @@ class Driver:
         out.append(f"<div>Round <b>{sim.episode}</b> of {sim.n_episodes}, tick {sim.tick}"
                    f"{'. Stopped.' if sim.stopped else ''}</div>")
         out.append(f"<div>{route}</div>")
-        if sim.seasons.rounds:
-            r = [str(n) for n in sim.seasons.rounds]
-            rounds = r[0] if len(r) == 1 else ", ".join(r[:-1]) + " and " + r[-1]
-            out.append(f"<div class='dim'>The maze changes at round{'s' if len(r) > 1 else ''} "
-                       f"{rounds}; "
-                       f"the buggles are not told.</div>")
+        out.append(self._season_html())
         out.append(f"<div>Members: <b>{soc.size()}</b> of a ceiling of {soc.ceiling}. "
                    f"Born {len(soc.born)}, retired {len(soc.retired)}. "
                    f"Open questions: <b class='q'>{len(soc.open_questions())}</b></div>")
@@ -309,6 +305,42 @@ class Driver:
                        + "".join(f"<li>{esc(t)}</li>" for _r, _k, t in events) + "</ul>")
         return "\n".join(out)
 
+    # THE MAZE'S CHANGES, for the person watching (the buggles are never told): how
+    # many seasons there are, when the next is due, and every change so far, newest
+    # first. A change made this round or the last is marked as new.
+    def _season_html(self):
+        sim = self.sim
+        rounds = sim.seasons.rounds
+        if not rounds:
+            return "<div class='seasons'>Maze changes: none in this run. The maze holds still.</div>"
+        done = [r for r in rounds if r <= sim.episode]
+        ahead = [r for r in rounds if r > sim.episode]
+        head = (f"Maze changes: <b>{len(done)}</b> of {len(rounds)}. "
+                + (f"Next at round {ahead[0]}." if ahead else "No more to come.")
+                + " The buggles are not told.")
+        items = []
+        for r, text, before, after in reversed(self.change_list()):
+            new = " class='new'" if sim.episode - r < 2 else ""
+            items.append(f"<li{new}><b>Round {r}:</b> {esc(text)}. Fastest trip "
+                         f"{before} &rarr; {after} turns.</li>")
+        body = "<ul class='changes'>" + "".join(items) + "</ul>" if items else ""
+        return f"<div class='seasons'>{head}{body}</div>"
+
+    # Every season so far as [round, what changed, fastest before, fastest after].
+    def change_list(self):
+        seasons = self.sim.seasons
+        out = []
+        for r in sorted({c.round for c in seasons.changes}):
+            now = [c for c in seasons.changes if c.round == r]
+            text = "; ".join(describe(c, seasons.mud_delay) for c in now)
+            out.append([r, text[0].upper() + text[1:], now[0].fastest_before, now[-1].fastest_after])
+        return out
+
+    # The latest season, as JSON, for the banner over the maze.
+    def last_change(self):
+        changes = self.change_list()
+        return json.dumps(changes[-1] if changes else None)
+
     def _recently_retired(self):
         return {n for n, t in self.retired_at.items() if self.ticks - t < FADE_TICKS * 3}
 
@@ -328,6 +360,8 @@ class Driver:
             "base_round": b.episode if b else 0, "base_done": self.base_done,
             "route": s.route_turns, "fastest": s.fastest_turns,
             "flashes": len(s.flashes), "stopped": s.stopped,
+            "seasons": len(s.seasons.rounds),
+            "next_season": next((r for r in s.seasons.rounds if r > s.episode), 0),
             "run_seed": s.run_seed, "faulty": ", ".join(s.faulty_pair),
             "open": len(s.society.open_questions()),
         }
