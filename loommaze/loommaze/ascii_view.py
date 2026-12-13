@@ -1,10 +1,11 @@
-"""Terminal renderer for Loom Maze. Plugs in through sim.Observer; the
-simulation never imports this module."""
+"""Terminal renderer for Loom Maze, version 3. Plugs in through sim.Observer;
+the simulation never imports this module."""
 
 # HOW TO READ THIS FILE
 # This file draws the simulation in a terminal window. It has two parts:
-#   * Painter turns the simulation's state into lines of text. It never prints;
-#     the web version uses it to draw the page too.
+#   * Painter turns the simulation's state into lines of text. It never prints.
+#     Version 3 draws newborns by role (W witness, S scout, E explorer), dims
+#     members on probation, and marks open questions with "!".
 #   * AsciiView is an Observer (see sim.py) that prints the Painter's lines and
 #     handles the terminal: hiding the cursor, redrawing in place, and putting
 #     everything back when the program ends, even after Ctrl+C.
@@ -30,6 +31,9 @@ HIDE_CURSOR, SHOW_CURSOR, RESET = ESC + "?25l", ESC + "?25h", ESC + "0m"
 GREEN, YELLOW, DIM, BOLD = ESC + "32m", ESC + "33m", ESC + "2m", ESC + "1m"
 RED, MAGENTA = ESC + "31m", ESC + "35m"
 PARTIAL = ESC + "36m"  # cyan: route still growing
+# Newborns by role, in colours of their own; open questions in orange.
+ROLE_HUES = {"witness": 208, "scout": 117, "explorer": 213}
+QUESTION = ESC + "1;38;5;214m"
 
 # Colours for buggles, as numbers from the terminal's 256-colour palette. They
 # avoid the green, red and yellow that already mean something on the map.
@@ -68,7 +72,9 @@ def pad(s: str, width: int) -> str:
 
 # The colour code for buggle number `index`. `%` wraps around if there are more
 # buggles than colours.
-def buggle_color(index: int) -> str:
+def buggle_color(index: int, role: str = "founder") -> str:
+    if role in ROLE_HUES:
+        return f"{ESC}1;38;5;{ROLE_HUES[role]}m"
     return f"{ESC}1;38;5;{BUGGLE_HUES[index % len(BUGGLE_HUES)]}m"
 
 
@@ -112,9 +118,10 @@ class Painter:
     def maze_lines(self, sim: Simulation) -> list[str]:
         m, board = sim.maze, sim.board
         occupants: dict = {}
-        for b in sim.buggles:
+        for b in sim.living:
             if b.status != AT_GOAL:
                 occupants.setdefault(b.pos, []).append(b)
+        questions = {q.target for q in sim.society.open_questions()}
         route = set(sim.route_path[1:])
         route_code = GREEN if sim.route_turns is not None else PARTIAL
         trail: set = set()
@@ -131,11 +138,17 @@ class Painter:
             if here and len(here) > 1:
                 return self.c(BOLD, "*")
             if here:
-                return self.c(buggle_color(here[0].index), here[0].symbol)
+                b = here[0]
+                code = buggle_color(b.index, b.role)
+                if b.name in board.silent:
+                    code = DIM + code              # on probation: drawn faint
+                return self.c(code, b.symbol)
             if cell == m.start:
                 return self.c(BOLD, "S")
             if cell == m.goal:
                 return self.c(BOLD, "G")
+            if cell in questions:
+                return self.c(QUESTION, "!")
             if cell in route:
                 return self.c(route_code, ".")
             if cell in board.dead_ends:
@@ -192,22 +205,28 @@ class Painter:
             route = (f"Learned route: {len(sim.route_path)} squares so far"
                      f"   fastest: {sim.fastest_turns}")
         record = sim.record_run if sim.record_run is not None else "none yet"
+        soc = sim.society
         head = [
-            self.c(BOLD, f"Round {sim.episode} of {sim.n_episodes}") + f"   tick {sim.tick}",
+            self.c(BOLD, f"Round {sim.episode} of {sim.n_episodes}") + f"   tick {sim.tick}"
+            + ("   STOPPED" if sim.stopped else ""),
             f"Random moves {sim.epsilon:.0%}   learning rate {sim.alpha:.2f}",
-            f"Finished {sim.finished}/{len(sim.buggles)}   record trip: {record}",
+            f"Finished {sim.finished}/{len(sim.living)}   record trip: {record}",
             route,
-            f"Board: {len(sim.board.q)} estimates, {sim.board.updates} reports,"
-            f" trust {'on' if sim.trust_on else 'OFF'}",
-            f"Facts: {len(sim.board.dead_ends)} dead ends believed,"
-            f" {sim.board.false_caught} false caught",
+            f"Members {len(sim.living)} of {sim.ceiling}   open questions "
+            f"{len(soc.open_questions())}   born {len(soc.born)}   retired {len(soc.retired)}",
+            f"Facts: {len(sim.board.dead_ends)} dead ends, {len(sim.board.closed)} walls"
+            f" learned; trust {'on' if sim.trust_on else 'OFF'}",
             "",
-            self.c(BOLD, f"{'Buggle':<7}{'Sym':<4}{'Turns':>6}{'Trust':>7}  {'Sensor':<7}Status"),
+            self.c(BOLD, f"{'Member':<7}{'Sym':<4}{'Turns':>6}{'Trust':>7}  {'Sensor':<7}Status"),
         ]
         rows = []
-        for b in sim.buggles:
+        for b in sim.living:
             status = "exploring (mud)" if b.status == EXPLORING and b.stuck else b.status
-            sym = self.c(buggle_color(b.index), b.symbol)
+            if b.name in sim.board.silent:
+                status = "probation, " + status
+            elif b.mission is not None:
+                status = f"{b.role} mission"
+            sym = self.c(buggle_color(b.index, b.role), b.symbol)
             t = sim.board.trust(b.name)
             trust = f"{t:>6.0%}" if sim.trust_on else f"{'n/a':>6}"
             if sim.trust_on and t < 0.5:
@@ -228,7 +247,11 @@ class Painter:
     def legend(self, sim: Simulation) -> list[str]:
         out = [
             f"{self.c(BOLD, 'S')} start  {self.c(BOLD, 'G')} finish  "
-            f"{self.c(BOLD, '*')} 2+ buggles  {self.c(YELLOW, '~')} mud",
+            f"{self.c(BOLD, '*')} 2+ members  {self.c(YELLOW, '~')} mud  "
+            f"{self.c(QUESTION, '!')} open question",
+            f"{self.c(buggle_color(0, 'witness'), 'W')} witness  "
+            f"{self.c(buggle_color(0, 'scout'), 'S')} scout  "
+            f"{self.c(buggle_color(0, 'explorer'), 'E')} explorer  (faint: on probation)",
             f"{self.c(GREEN, '.')} learned route  {self.c(PARTIAL, '.')} route so far"
             + (f"  {self.c(DIM, ',')} trail" if self.trails else ""),
             f"{self.c(RED, 'x')} dead end the team believes  {self.c(MAGENTA, '?')} unconfirmed claim",
@@ -237,7 +260,9 @@ class Painter:
         if self.values:
             out.append(f"{''.join(SHADES)} board's estimate: darker = closer to finish")
         line = ""
-        for b in sim.buggles:
+        for b in sim.living:
+            if b.role != "founder":
+                continue
             item = f"{self.c(buggle_color(b.index), b.symbol)}={b.name} "
             if visible_len(line + item) > self.PANEL_WIDTH:
                 out.append(line.rstrip())
@@ -407,12 +432,12 @@ class AsciiView(Observer):
         self._last_progress = now
         cols, _ = self._size()
         bar_w = max(10, min(30, cols - 64))
-        done = sum(b.status != EXPLORING for b in sim.buggles)
-        frac = max(done / len(sim.buggles), max(b.steps for b in sim.buggles) / sim.max_steps)
+        done = sum(b.status != EXPLORING for b in sim.living)
+        frac = max(done / len(sim.living), max(b.steps for b in sim.living) / sim.max_steps)
         fill = int(bar_w * min(1.0, frac))
         rt = sim.route_turns
         line = (f"Round {sim.episode}/{sim.n_episodes} [{'#' * fill}{'.' * (bar_w - fill)}] "
-                f"tick {sim.tick}  finished {sim.finished}/{len(sim.buggles)}  "
+                f"tick {sim.tick}  finished {sim.finished}/{len(sim.living)}  "
                 f"route {rt if rt is not None else 'not yet'} (best {sim.fastest_turns})")
         self._w("\r" + line[: cols - 1] + CLEAR_EOL)
         self.out.flush()
@@ -429,7 +454,8 @@ class AsciiView(Observer):
         got = (f"learned route {rt} turns" if rt is not None
                else "no complete route learned yet")
         return (f"Done: {sim.episode} rounds, {got}, fastest possible "
-                f"{sim.fastest_turns}.\nLog: {sim.log_path}")
+                f"{sim.fastest_turns}. Members at the end: {len(sim.living)}.\n"
+                f"Log: {sim.log_path}")
 
     # A final picture with no animation, for output saved to a file.
     def snapshot(self, sim: Simulation) -> str:
