@@ -10,10 +10,11 @@ on:
       version:
         description: "Which version"
         type: choice
-        options: ["loomrl (version 2, with trust)", "bugglemaze (version 1, rules)"]
-        default: "loomrl (version 2, with trust)"
+        options: ["loommaze (version 3, the growing society)", "loomrl (version 2, with trust)",
+                  "bugglemaze (version 1, rules)"]
+        default: "loommaze (version 3, the growing society)"
       size:
-        description: "Maze size (version 2)"
+        description: "Maze size (versions 2 and 3)"
         type: choice
         options: [small, medium, large, huge]
         default: medium
@@ -22,13 +23,29 @@ on:
         required: false
         default: ""
       buggles:
-        description: "Number of buggles"
+        description: "Number of buggles (founders, in version 3)"
         default: "8"
       faulty:
-        description: "Buggles with faulty sensors (version 2)"
+        description: "Buggles with faulty sensors (versions 2 and 3)"
         default: "2"
       trust:
-        description: "Use trust (version 2)"
+        description: "Use trust (versions 2 and 3)"
+        type: boolean
+        default: true
+      run_seed:
+        description: "Run number, which decides the faulty pair (version 3; empty for random)"
+        required: false
+        default: ""
+      seasons:
+        description: "The maze changes during the run (version 3)"
+        type: boolean
+        default: true
+      growth:
+        description: "The society may create and retire members (version 3)"
+        type: boolean
+        default: true
+      probation:
+        description: "Newborns are on probation until checked (version 3)"
         type: boolean
         default: true
 
@@ -49,11 +66,26 @@ jobs:
           BUGGLES: ${{ inputs.buggles }}
           FAULTY: ${{ inputs.faulty }}
           TRUST: ${{ inputs.trust }}
+          RUN_SEED: ${{ inputs.run_seed }}
+          SEASONS: ${{ inputs.seasons }}
+          GROWTH: ${{ inputs.growth }}
+          PROBATION: ${{ inputs.probation }}
         run: |
           set -e
           SEEDARG=""
           if [ -n "$SEED" ]; then SEEDARG="--seed $SEED"; fi
-          if [[ "$VERSION" == loomrl* ]]; then
+          onoff() { if [ "$1" == "true" ]; then echo on; else echo off; fi; }
+          if [[ "$VERSION" == loommaze* ]]; then
+            cd loommaze
+            TRUSTARG=""
+            if [ "$TRUST" != "true" ]; then TRUSTARG="--no-trust"; fi
+            RUNARG=""
+            if [ -n "$RUN_SEED" ]; then RUNARG="--run-seed $RUN_SEED"; fi
+            python -m loommaze --size "$SIZE" --founders "$BUGGLES" --faulty "$FAULTY" \
+              --seasons "$(onoff "$SEASONS")" --growth "$(onoff "$GROWTH")" \
+              --probation "$(onoff "$PROBATION")" $TRUSTARG $SEEDARG $RUNARG \
+              --watch none --no-color --log logs/loom.log | tee snapshot.txt
+          elif [[ "$VERSION" == loomrl* ]]; then
             cd loomrl
             TRUSTARG=""
             if [ "$TRUST" != "true" ]; then TRUSTARG="--no-trust"; fi
@@ -67,7 +99,11 @@ jobs:
 
       - name: Show the log on this page
         run: |
-          DIR=$([[ "${{ inputs.version }}" == loomrl* ]] && echo loomrl || echo bugglemaze)
+          case "${{ inputs.version }}" in
+            loommaze*) DIR=loommaze ;;
+            loomrl*) DIR=loomrl ;;
+            *) DIR=bugglemaze ;;
+          esac
           {
             echo "## The log"
             echo '```text'
