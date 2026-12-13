@@ -1,4 +1,9 @@
-"""Grid maze: generation, passages, mud, and true shortest path."""
+"""Grid maze: generation, passages, mud, true shortest path, and changes.
+
+Version 3 adds one thing to the version 2 maze: it can change while the
+buggles are in it. A wall can appear, a wall can disappear, and a square can
+turn to mud. Each muddy square now carries its own cost.
+"""
 
 # HOW TO READ THIS FILE
 # This file builds the maze and answers questions about it: which squares are
@@ -34,7 +39,7 @@ class Maze:
     # extra walls knocked down to create alternative routes, and `mud` is the share
     # of squares that are muddy.
     def __init__(self, width: int, height: int, seed: int | None = None,
-                 loops: float = 0.10, mud: float = 0.08):
+                 loops: float = 0.10, mud: float = 0.08, mud_delay: int = 2):
         if width < 2 or height < 2:
             raise ValueError("maze must be at least 2x2")
         self.width, self.height = width, height
@@ -52,7 +57,11 @@ class Maze:
         self._open: set[frozenset] = set()
         self._carve()
         self._add_loops(loops)
-        self.mud: set[Cell] = self._place_mud(mud)
+        # `mud` maps each muddy square to the extra turns it costs. A dict answers
+        # "is this square muddy?" with `c in maze.mud`, just as a set would.
+        self.mud: dict[Cell, int] = {c: mud_delay for c in self._place_mud(mud)}
+        # `changes` counts every change to the maze after it was built.
+        self.changes = 0
 
     # ---- structure -------------------------------------------------
     # True if the cell lies inside the grid.
@@ -124,9 +133,58 @@ class Maze:
             self._open.add(frozenset((a, b)))
 
     # Pick random squares to be mud, never the start or the finish.
-    def _place_mud(self, fraction: float) -> set[Cell]:
+    def _place_mud(self, fraction: float) -> list[Cell]:
         pool = [c for c in self.cells() if c not in (self.start, self.goal)]
-        return set(self.rng.sample(pool, int(len(pool) * fraction)))
+        return self.rng.sample(pool, int(len(pool) * fraction))
+
+    # ---- changes (new in version 3) ------------------------------------
+    # The turns it takes to enter square c: one, plus any mud.
+    def turns_to_enter(self, c: Cell) -> int:
+        return 1 + self.mud.get(c, 0)
+
+    # Every passage, as a list of (a, b) pairs. Used to look for walls to build.
+    def passages(self) -> list[tuple[Cell, Cell]]:
+        return sorted(tuple(sorted(p)) for p in self._open)
+
+    # Every wall between two squares inside the grid. Used to look for walls to remove.
+    def walls(self) -> list[tuple[Cell, Cell]]:
+        out = []
+        for c in self.cells():
+            for n in ((c[0] + 1, c[1]), (c[0], c[1] + 1)):
+                if self.in_bounds(n) and not self.passable(c, n):
+                    out.append((c, n))
+        return out
+
+    # Build a wall between a and b. `discard` does nothing if there was no passage.
+    def add_wall(self, a: Cell, b: Cell) -> None:
+        self._open.discard(frozenset((a, b)))
+        self.changes += 1
+
+    # Knock down the wall between a and b (they must be side by side).
+    def remove_wall(self, a: Cell, b: Cell) -> None:
+        if abs(a[0] - b[0]) + abs(a[1] - b[1]) != 1:
+            raise ValueError("only walls between neighbouring squares can be removed")
+        self._open.add(frozenset((a, b)))
+        self.changes += 1
+
+    # Turn square c to mud that costs `delay` extra turns.
+    def add_mud(self, c: Cell, delay: int) -> None:
+        self.mud[c] = delay
+        self.changes += 1
+
+    # True if the finish can still be reached from the start.
+    def connected(self) -> bool:
+        return self.goal in self.reachable(self.start)
+
+    # Every square that can be reached from `c`, found by breadth-first search.
+    def reachable(self, c: Cell) -> set[Cell]:
+        seen, q = {c}, deque([c])
+        while q:
+            for n in self.neighbors(q.popleft()):
+                if n not in seen:
+                    seen.add(n)
+                    q.append(n)
+        return seen
 
     # ---- analysis --------------------------------------------------
     # BREADTH-FIRST SEARCH (BFS): the classic way to find the route with the fewest
@@ -159,9 +217,10 @@ class Maze:
     # have different costs. Mud costs extra turns, so the fastest route may avoid mud
     # even if it takes more steps. A "heap" is a queue that always hands back the
     # cheapest item first, so we always extend the cheapest route found so far.
-    # Returns the route and its cost in turns.
-    def fastest_path(self, mud_delay: int) -> tuple[list[Cell], int]:
-        """Dijkstra in turns: entering a mud cell costs 1 + mud_delay turns."""
+    # Returns the route and its cost in turns. Each muddy square has its own cost, so
+    # the old `mud_delay` argument is accepted but no longer needed.
+    def fastest_path(self, mud_delay: int | None = None) -> tuple[list[Cell], int]:
+        """Dijkstra in turns: entering a cell costs maze.turns_to_enter(cell)."""
         import heapq
         dist = {self.start: 0}
         prev: dict = {self.start: None}
@@ -175,7 +234,7 @@ class Maze:
             for n in self.neighbors(c):
                 # The cost of reaching neighbour n through c. If that beats the best we
                 # knew, keep it.
-                nd = d + 1 + (mud_delay if n in self.mud else 0)
+                nd = d + self.turns_to_enter(n)
                 if nd < dist.get(n, 1 << 30):
                     dist[n], prev[n] = nd, c
                     heapq.heappush(heap, (nd, n))
