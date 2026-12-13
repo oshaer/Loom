@@ -20,7 +20,7 @@ from .ascii_view import AsciiView, parse_watch
 from .constitution import CONSTITUTION
 from .logview import latest_log, offer, show
 from .maze import Maze
-from .seasons import default_rounds
+from .seasons import max_seasons
 from .sim import Simulation
 
 # The maze presets: (width, height, number of rounds).
@@ -39,6 +39,22 @@ def on_off(text: str) -> bool:
     if text.lower() in ("off", "no", "false", "0"):
         return False
     raise argparse.ArgumentTypeError("expected on or off")
+
+
+# A number of seasons for --seasons: a whole number, or "on" (two) or "off" (none).
+def season_count(text: str) -> int:
+    word = text.lower()
+    if word in ("on", "yes", "true"):
+        return 2
+    if word in ("off", "no", "false"):
+        return 0
+    try:
+        n = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError("expected a number of seasons, such as 2, or on or off")
+    if n < 0:
+        raise argparse.ArgumentTypeError("the number of seasons cannot be negative")
+    return n
 
 
 # "30,60" for --season-rounds.
@@ -86,11 +102,13 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--no-trust", dest="trust", action="store_false",
                    help="naive board: every report counts in full, every claim is believed")
     g = p.add_argument_group("seasons (the maze changes)")
-    g.add_argument("--seasons", type=on_off, default=True, metavar="on|off",
-                   help="change the maze at the season rounds")
+    g.add_argument("--seasons", type=season_count, default=2, metavar="N",
+                   help="how many times the maze changes during the run, spread evenly "
+                        "(0 or off: never; on: 2). Two seasons fall 3/8 and 6/8 of the way "
+                        "through, so at rounds 30 and 60 for the large maze's 80 rounds; a "
+                        "short run holds fewer")
     g.add_argument("--season-rounds", type=round_list, metavar="R1,R2",
-                   help="rounds at which the maze changes (default: 3/8 and 6/8 of the way, "
-                        "so 30,60 for the large maze's 80 rounds)")
+                   help="the exact rounds at which the maze changes, in place of --seasons")
     g.add_argument("--season-kinds", default="wall,opening,mud",
                    help="changes made each season, from wall, opening and mud")
     g.add_argument("--season-mud", type=int, default=3, help="extra turns a new mud square costs")
@@ -172,6 +190,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Unknown season kind '{k}'; use wall, opening and mud.", file=sys.stderr)
             return 2
 
+    asked = any(a == "--seasons" or a.startswith("--seasons=") for a in (argv or sys.argv[1:]))
+    if not asked:                                  # the default: two, if they fit
+        args.seasons = min(args.seasons, max_seasons(episodes))
+    if args.season_rounds is None and args.seasons > max_seasons(episodes):
+        print(f"A run of {episodes} rounds can hold at most {max_seasons(episodes)} seasons, "
+              f"so that each change leaves the team at least two rounds.", file=sys.stderr)
+        return 2
+
     def make(growth: bool, write_log: bool) -> Simulation:
         sim = Simulation(
             Maze(width, height, seed=seed, loops=args.loops, mud=args.mud),
@@ -181,7 +207,7 @@ def main(argv: list[str] | None = None) -> int:
             log_every=args.log_every, trust=args.trust, faulty=args.faulty,
             fault=args.fault, bias=args.bias, write_log=write_log,
             seasons=args.seasons,
-            season_rounds=args.season_rounds or default_rounds(episodes),
+            season_rounds=args.season_rounds,
             season_kinds=kinds, season_mud=args.season_mud, mud_spread=args.mud_spread,
             growth=growth, probation=args.probation, ceiling=args.ceiling,
             probation_checks=args.probation_checks, retire_idle=args.retire_idle,

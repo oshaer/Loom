@@ -37,7 +37,7 @@ from pathlib import Path
 from .board import BLOCKED, REGION, Message, QBoard
 from .maze import Cell, Maze
 from .runlog import RunLog, default_log_path
-from .seasons import Seasons, default_rounds
+from .seasons import Seasons, default_rounds, max_seasons
 from .society import Society
 
 EXPLORING, AT_GOAL, OUT_OF_STEPS = "exploring", "at goal", "out of turns"
@@ -117,7 +117,8 @@ class Simulation:
     # Settings, with their defaults. The version 2 settings come first; then:
     #   run_seed: decides the faulty pair and every random choice of the buggles
     #     (drawn fresh if not given; printed and logged so the run can be repeated)
-    #   seasons / season_rounds / season_kinds / season_mud / mud_spread: the changes
+    #   seasons: how many times the maze changes (True means 2, False means 0)
+    #   season_rounds / season_kinds / season_mud / mud_spread: the changes
     #   growth, probation, ceiling, probation_checks, retire_idle, silence_window,
     #     surprise_factor: the society (society.py)
     #   decay, cluster_window, cluster_min: the board's reading of disagreement
@@ -130,7 +131,7 @@ class Simulation:
                  faulty: int = 2, write_log: bool = True, p_bad_cost: float = 0.6,
                  p_fake_finish: float = 0.15, p_false_claim: float = 0.1,
                  p_false_wall: float = 0.05, fault: str = "noisy", bias: float = 0.3,
-                 seasons: bool = True, season_rounds: list[int] | None = None,
+                 seasons: int | bool = 2, season_rounds: list[int] | None = None,
                  season_kinds: tuple[str, ...] = ("wall", "opening", "mud"),
                  season_mud: int = 3, mud_spread: int = 1,
                  growth: bool = True, probation: bool = True, ceiling: int = 16,
@@ -191,12 +192,19 @@ class Simulation:
                                silence_window=silence_window, surprise_factor=surprise_factor,
                                dispute_trust=dispute_trust)
         self.growth, self.probation, self.ceiling = growth, probation, ceiling
-        self.seasons_on = seasons
+        # The number of seasons. True and False are kept for older callers: they mean
+        # the default two seasons, and none.
+        count = 2 if seasons is True else 0 if seasons is False else int(seasons)
+        # A short run holds fewer seasons: each change must leave the team at least
+        # two rounds. The command line refuses a number that does not fit; here the
+        # count is simply cut down to what fits.
+        count = max(0, min(count, max_seasons(episodes)))
         self.seasons = Seasons(seed, sorted(season_rounds) if season_rounds is not None
-                               else default_rounds(episodes),
+                               else default_rounds(episodes, count),
                                tuple(season_kinds), season_mud, mud_spread)
-        if not seasons:
+        if count == 0:
             self.seasons.rounds = []
+        self.seasons_on = bool(self.seasons.rounds)
         self.fastest_path, self.fastest_turns = maze.fastest_path()
         self.history: list[RoundStats] = []
         self.route_path: list[Cell] = []

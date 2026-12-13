@@ -20,7 +20,7 @@ from loommaze.board import BLOCKED, QBoard
 from loommaze.constitution import (CONSTITUTION, PURPOSE, Action, Block, Constitution,
                                    ARTICLE_NAMES)
 from loommaze.maze import Maze
-from loommaze.seasons import Seasons, default_rounds
+from loommaze.seasons import Seasons, default_rounds, max_seasons
 from loommaze.sim import Observer, Simulation
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -447,7 +447,49 @@ def test_older_reports_count_for_less():
 # ---- seasons -------------------------------------------------------------------------------
 
 def test_season_rounds_default_to_30_and_60_of_80():
-    assert default_rounds(80) == [30, 60]
+    assert default_rounds(80) == [30, 60] == default_rounds(80, 2)
+    assert default_rounds(50) == [19, 38] and default_rounds(30) == [11, 22]
+
+
+def test_the_number_of_seasons_can_be_set():
+    assert default_rounds(80, 0) == []
+    assert default_rounds(80, 1) == [48]
+    assert default_rounds(80, 3) == [22, 44, 65]
+    make = lambda n: Simulation(Maze(12, 8, seed=1), episodes=30, seed=1, run_seed=1,
+                                seasons=n, write_log=False)
+    assert make(3).seasons.rounds == default_rounds(30, 3)
+    assert make(True).seasons.rounds == [11, 22] and make(False).seasons.rounds == []
+    assert make(0).seasons.rounds == [] and not make(0).seasons_on
+    assert len(make(max_seasons(30) + 5).seasons.rounds) == max_seasons(30)
+
+
+def test_seasons_on_the_command_line(tmp_path):
+    run = lambda *a: subprocess.run([sys.executable, "-m", "loommaze", "--size", "small",
+                                     "--seed", "2", "--run-seed", "2", "--watch", "none",
+                                     "--no-color", "--log", str(tmp_path / "r.log"), *a],
+                                    cwd=ROOT, capture_output=True, text=True)
+    assert run("--seasons", "3", "--rounds", "30").returncode == 0
+    log = " ".join((tmp_path / "r.log").read_text().split())
+    assert "This run has 3 seasons: the maze changes at the start of rounds 8, 16 and 25" in log
+    assert "The run lasts all 30 rounds, even if the buggles find the fastest route early" in log
+    assert run("--seasons", "off", "--rounds", "5").returncode == 0
+    assert "This run has no seasons" in " ".join((tmp_path / "r.log").read_text().split())
+    too_many = run("--seasons", "50")
+    assert too_many.returncode == 2 and "at most" in too_many.stderr
+
+
+def test_the_terminal_panel_says_what_changed():
+    sim = Simulation(Maze(12, 8, seed=2), episodes=30, seed=2, run_seed=3, write_log=False)
+    painter = Painter(color=False, trails=False, values=False)
+    assert "Maze changes: 0 of 2 so far; next at round 11" in painter.panel_lines(sim)
+    for e in range(1, 12):
+        sim.start_episode(e)
+        while not sim.episode_done:
+            sim.step()
+        if e < 11:
+            sim._end_episode()
+    text = " ".join(painter.panel_lines(sim))
+    assert "Maze changes: 1 of 2 so far; next at round 22" in text and "Round 11:" in text
 
 
 def _season_run(seed, run_seed=3):

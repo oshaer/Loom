@@ -40,10 +40,44 @@ class Change:
     note: str = ""
 
 
-# The default season rounds for a run of n rounds: three eighths and six eighths of
-# the way through, which gives rounds 30 and 60 for the large maze's 80 rounds.
-def default_rounds(n_rounds: int) -> list[int]:
-    return sorted({max(2, round(n_rounds * 3 / 8)), max(3, round(n_rounds * 6 / 8))})
+# The season rounds for a run of n rounds with `count` seasons, spread evenly.
+# The run is cut into 3 x count + 2 equal parts: the team gets three parts to learn
+# before the first change, three between changes, and two after the last change to
+# recover. With two seasons that is three eighths and six eighths of the way
+# through, which gives rounds 30 and 60 for the large maze's 80 rounds.
+def default_rounds(n_rounds: int, count: int = 2) -> list[int]:
+    if count <= 0:
+        return []
+    parts = 3 * count + 2
+    return [round(n_rounds * 3 * i / parts) for i in range(1, count + 1)]
+
+
+# The most seasons a run of n rounds can hold while keeping at least two rounds
+# between changes and at least one round before the first.
+def max_seasons(n_rounds: int) -> int:
+    count = 0
+    while True:
+        rounds = default_rounds(n_rounds, count + 1)
+        gaps = [b - a for a, b in zip([0] + rounds, rounds + [n_rounds + 1])]
+        if min(gaps) < 2:
+            return count
+        count += 1
+
+
+# One change in plain English, for the log, the terminal panel and the web page.
+# The experimenter is speaking: the buggles are never told.
+def describe(change: Change, mud_delay: int) -> str:
+    w = lambda c: f"({c[0]},{c[1]})"
+    if change.kind == "wall":
+        return (f"a wall appeared between {w(change.where[0])} and {w(change.where[1])}, "
+                f"across the route the team used most")
+    if change.kind == "opening":
+        return (f"the wall between {w(change.where[0])} and {w(change.where[1])} "
+                f"disappeared, where nobody had been lately")
+    turns = f"{mud_delay} extra turn{'' if mud_delay == 1 else 's'}"
+    if "spread" in change.note:
+        return f"the mud spread to {w(change.where)}, costing {turns}"
+    return f"the square {w(change.where)} turned to mud costing {turns}"
 
 
 @dataclass
