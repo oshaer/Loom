@@ -101,6 +101,7 @@ class Pending:
     key: tuple
     place: object                  # a square, or a passage for wall reports
     claim: object
+    before: object = None          # what this member itself said here before, if anything
 
 
 # One decision about clustered or scattered disagreement, kept for the log.
@@ -323,7 +324,7 @@ class QBoard:
             if claim == consensus:
                 self._judge(author, True)
             elif self.trust_on:
-                self._defer(author, key, claim, now)
+                self._defer(author, key, claim, now, box.get(author))
             self._look_for_contradiction(author, key, claim, box, now)
         # A counting member who says the same as a newborn on probation confirms it,
         # unless it is the member the newborn was built from, or another newborn built
@@ -414,11 +415,12 @@ class QBoard:
     def place(key, claim):
         return frozenset(key) if claim == BLOCKED else key[1]
 
-    def _defer(self, author: str, key, claim, now: int) -> None:
+    def _defer(self, author: str, key, claim, now: int, before=None) -> None:
         if not self.changed_world_on:
             self._judge(author, False)        # version 2 behaviour: judged at once
             return
-        self.pending.append(Pending(author, now, key, self.place(key, claim), claim))
+        old = before[0] if before and before[1] < now else None
+        self.pending.append(Pending(author, now, key, self.place(key, claim), claim, old))
         self.waiting[author] = self.waiting.get(author, 0) + 1
         self._wcache.pop(author, None)
 
@@ -482,8 +484,16 @@ class QBoard:
                 continue
             # The old record must have been an established one, reported by several
             # members. A record made by one member is simply corrected.
+            # A member that now reports the change may itself have helped make the old
+            # record: its earlier report was replaced by its new one, so it is counted
+            # from what it said before.
             old_authors = {who for k in keys for who, (c, r) in self.votes.get(k, {}).items()
                            if not self._same_side(c, new) and r < onset}
+            old_authors |= {p.author for p in items
+                            if p.before is not None and not self._same_side(p.before, new)}
+            for p in items:
+                if p.before is not None and not self._same_side(p.before, new):
+                    old_claims[p.before] = old_claims.get(p.before, 0) + 1
             if len(self._lines(old_authors)) < self.cluster_min:
                 continue
             # A changed world. Age out the old record here, and excuse the members
