@@ -19,9 +19,11 @@ import re
 import shutil
 import signal
 import sys
+import textwrap
 import time
 from typing import Callable
 
+from .seasons import describe
 from .sim import AT_GOAL, EXPLORING, Observer, Simulation
 
 # The escape codes used below. "\x1b" is the ESC character.
@@ -193,6 +195,29 @@ class Painter:
     # THE STATUS PANEL: round and tick, the learned route, the board's facts, a table
     # of buggles with their trust, the latest notice-board posts and a legend.
     # `max_rows` trims the table when the screen is short.
+    #
+    # THE MAZE'S CHANGES. One line says how many seasons have come and when the next
+    # is due; while a season is recent, the lines below it say what changed. This is
+    # for the person watching: the buggles are never told.
+    def season_lines(self, sim: Simulation) -> list[str]:
+        rounds = sim.seasons.rounds
+        if not rounds:
+            return ["Maze changes: none in this run"]
+        done = [r for r in rounds if r <= sim.episode]
+        ahead = [r for r in rounds if r > sim.episode]
+        line = f"Maze changes: {len(done)} of {len(rounds)} so far"
+        line += f"; next at round {ahead[0]}" if ahead else "; no more to come"
+        out = [line]
+        changes = sim.seasons.changes
+        if changes and sim.episode - changes[-1].round < 3:
+            last = changes[-1].round
+            now = [c for c in changes if c.round == last]
+            text = (f"Round {last}: " + "; ".join(describe(c, sim.seasons.mud_delay) for c in now)
+                    + f". Fastest trip {now[0].fastest_before} -> {now[-1].fastest_after}.")
+            out += [self.c(QUESTION, "  " + part)
+                    for part in textwrap.wrap(text, self.PANEL_WIDTH - 2)]
+        return out
+
     def panel_lines(self, sim: Simulation, max_rows: int | None = None) -> list[str]:
         rt = sim.route_turns
         if rt is not None:
@@ -216,6 +241,7 @@ class Painter:
             f"{len(soc.open_questions())}   born {len(soc.born)}   retired {len(soc.retired)}",
             f"Facts: {len(sim.board.dead_ends)} dead ends, {len(sim.board.closed)} walls"
             f" learned; trust {'on' if sim.trust_on else 'OFF'}",
+            *self.season_lines(sim),
             "",
             self.c(BOLD, f"{'Member':<7}{'Sym':<4}{'Turns':>6}{'Trust':>7}  {'Sensor':<7}Status"),
         ]

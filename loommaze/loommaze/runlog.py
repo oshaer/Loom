@@ -20,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .constitution import ARTICLE_NAMES
+from .seasons import describe
 
 WIDTH = 78
 
@@ -135,6 +136,8 @@ class RunLog:
                       f"will be told that either.")
         w(intro)
         w(f"Started {when}.")
+        w()
+        w(self._length_note(sim))
         w()
         w(f"Maze number {sim.seed}, run number {sim.run_seed}. Running again with both "
           f"numbers (--seed {sim.seed} --run-seed {sim.run_seed}) repeats this run "
@@ -305,6 +308,28 @@ class RunLog:
             w(f"Every founder reached the finish except in {join_and(items)}{more}.",
               indent=2)
 
+    # Why the run lasts every round, and when the maze changes.
+    @staticmethod
+    def _length_note(sim) -> str:
+        n = sim.n_episodes
+        text = (f"The run lasts all {n} rounds, even if the buggles find the fastest route "
+                f"early. Nobody tells them the fastest route, so they cannot know when they "
+                f"have found it")
+        rounds = sim.seasons.rounds
+        if not rounds:
+            return text + ". This run has no seasons: the maze never changes."
+        when = join_and([str(r) for r in rounds])
+        text += (", and the maze may change later. "
+                 f"This run has {plural(len(rounds), 'season')}: the maze changes at the "
+                 f"start of round{'s' if len(rounds) > 1 else ''} {when}, and holds still "
+                 f"in between. The seasons are spread so the team has time to learn before "
+                 f"the first change and time to recover after the last, which is "
+                 f"{plural(n - rounds[-1] + 1, 'round')}.")
+        if sim.seasons.spread > 1:
+            text += (f" After each season the new mud spreads one square a round, for "
+                     f"{plural(sim.seasons.spread - 1, 'more round')}.")
+        return text
+
     # What changed in the maze. This is the experimenter speaking: the buggles were
     # never told.
     def _season_notes(self, sim, msgs) -> list[str]:
@@ -312,18 +337,7 @@ class RunLog:
         rounds = sorted({m.episode for m in msgs if m.kind == "SEASON"})
         for r in rounds:
             changes = [c for c in sim.seasons.changes if c.round == r]
-            parts = []
-            for c in changes:
-                if c.kind == "wall":
-                    parts.append(f"a wall appeared between {_cell(c.where[0])} and "
-                                 f"{_cell(c.where[1])}, across the route the team used most")
-                elif c.kind == "opening":
-                    parts.append(f"the wall between {_cell(c.where[0])} and "
-                                 f"{_cell(c.where[1])} disappeared, where nobody had been "
-                                 f"lately")
-                else:
-                    parts.append(f"the square {_cell(c.where)} turned to mud costing "
-                                 f"{plural(sim.seasons.mud_delay, 'extra turn')}")
+            parts = [describe(c, sim.seasons.mud_delay) for c in changes]
             if changes:
                 notes.append(f"Round {r}: the maze changed, and the buggles were not told: "
                              f"{join_and(parts)}. The fastest possible trip went from "
@@ -682,7 +696,3 @@ class RunLog:
             mark = "*" if s.episode in seasons else " "
             self.raw(f" {mark}Round {s.episode:>3}  {bar:<{bar_w}}  {s.avg_turns:>5.0f}"
                      f"   (fastest {s.fastest})")
-
-
-def _cell(c) -> str:
-    return f"({c[0]},{c[1]})"
