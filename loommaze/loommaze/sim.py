@@ -72,7 +72,7 @@ class Buggle:
     mission_done: int | None = None
     last_raised: int = 0          # the last round it raised a question
     seen_walls: set = field(default_factory=set)
-    sensor: int = 0               # which sensor it carries; a newborn shares its parent's
+    sensor: int = 0               # which sensor it carries (see add_member for newborns)
     path: list = field(default_factory=list)      # a newborn's planned way to its target
 
     def reset(self, start: Cell) -> None:
@@ -137,7 +137,7 @@ class Simulation:
                  growth: bool = True, probation: bool = True, ceiling: int = 16,
                  probation_checks: int = 5, retire_idle: int = 15,
                  silence_window: int = 10, surprise_factor: float = 2.0,
-                 dispute_trust: float = 0.6, decay: float = 0.95, cluster_window: int = 2, cluster_min: int = 2,
+                 dispute_trust: float = 0.6, newborn_sensor: str = "fresh", decay: float = 0.95, cluster_window: int = 2, cluster_min: int = 2,
                  changed_world: bool = True, record_path: str | None = None,
                  created_by: str = "Katie Dunbar",
                  created_on: str = "spring 1997",
@@ -187,6 +187,15 @@ class Simulation:
             self.buggles[i].faulty = True
         self.faulty_pair = [b.name for b in self.buggles if b.faulty]
         self.n_founders = n_buggles
+        # NEWBORN SENSORS. "fresh" (the default): every newborn gets a sensor of its own,
+        # which is faulty with the same chance as a founder's (2 in 8 by default).
+        # "inherited": a newborn shares the sensor of the member it was built from, and a
+        # witness is built from the member whose report raised the dispute. That is how
+        # copies of a faulty member appear, which the probation experiment needs.
+        if newborn_sensor not in ("fresh", "inherited"):
+            raise ValueError("newborn_sensor must be 'fresh' or 'inherited'")
+        self.newborn_sensor = newborn_sensor
+        self.p_faulty = n_faulty / n_buggles
         self.society = Society(self, growth=growth, probation=probation, ceiling=ceiling,
                                probation_checks=probation_checks, retire_idle=retire_idle,
                                silence_window=silence_window, surprise_factor=surprise_factor,
@@ -233,10 +242,16 @@ class Simulation:
 
     # Called by the society when a member is born.
     def add_member(self, name: str, role: str, parent: Buggle | None, now: int) -> Buggle:
+        if self.newborn_sensor == "inherited" and parent is not None:
+            faulty, sensor = parent.faulty, parent.sensor
+        else:
+            # A sensor of its own, drawn from the run number and the newborn's name, so a
+            # run repeats exactly and the draw does not disturb any other random choice.
+            draw = random.Random(f"newborn-{self.seed}-{self.run_seed}-{name}").random()
+            faulty, sensor = draw < self.p_faulty, 1000 + len(self.buggles)
         b = Buggle(len(self.buggles), name, name[0], role=role, born=now,
                    parent=parent.name if parent else None,
-                   faulty=bool(parent and parent.faulty), last_raised=now,
-                   sensor=parent.sensor if parent else -1)
+                   faulty=faulty, last_raised=now, sensor=sensor)
         b.reset(self.maze.start)
         b.status = AT_GOAL                    # it joins at the start of the next round
         self._add(b)

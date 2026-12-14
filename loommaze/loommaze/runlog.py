@@ -187,6 +187,17 @@ class RunLog:
               f"board's errors in a region jump before its estimates move (an explorer, "
               f"E). At most one member is born each round, and the society never grows "
               f"past {sim.ceiling} members.")
+            w()
+            if sim.newborn_sensor == "inherited":
+                w("A newborn is a copy of an existing member and shares its sensor. A "
+                  "witness is copied from the member whose report raised the dispute, so "
+                  "a faulty member's copies are faulty too.")
+            else:
+                w(f"A newborn is built from the member the society trusts most; a witness, "
+                  f"from the most trusted member outside the dispute. Each newborn gets a "
+                  f"sensor of its own, which works with the same chance as a founder's "
+                  f"({sim.n_founders - len(sim.faulty_pair)} in {sim.n_founders}). Nobody "
+                  f"in the society is told whether it works.")
             if sim.probation:
                 w()
                 w(f"A newborn's reports are recorded and checked but count for nothing "
@@ -639,10 +650,16 @@ class RunLog:
             w("The constitution blocked nothing in this run.", indent=2)
         pair = sim.faulty_pair
         if pair:
-            w(f"The faulty pair, revealed: {join_and(pair)}"
-              + (f", and the members built from them: "
-                 f"{join_and([m.name for m in soc.born if m.faulty])}"
-                 if any(m.faulty for m in soc.born) else "") + ".", indent=2, hang=True)
+            bad = [m.name for m in soc.born if m.faulty]
+            if sim.newborn_sensor == "inherited":
+                extra = f", and the members built from them: {join_and(bad)}" if bad else ""
+            elif soc.born:
+                extra = (f". Of the {plural(len(soc.born), 'newborn')}, "
+                         + (f"{len(bad)} drew a faulty sensor: {join_and(bad)}" if bad
+                            else "none drew a faulty sensor"))
+            else:
+                extra = ""
+            w(f"The faulty pair, revealed: {join_and(pair)}{extra}.", indent=2, hang=True)
         w()
 
     def _comparison(self, sim) -> None:

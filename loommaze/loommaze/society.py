@@ -374,12 +374,21 @@ class Society:
         sim, b = self.sim, self.board
         self._counts[role] += 1
         name = f"{ROLE_LETTER[role]}{self._counts[role]}"
-        # A newborn is built from a member and shares its sensor: for a dispute, the
-        # member whose report raised it; otherwise the member Loom Maze trusts most.
-        if q.raised_by and self.member(q.raised_by):
+        # A newborn is built from the member Loom Maze trusts most. A witness is built
+        # from the most trusted member outside the dispute: not one of its two sides,
+        # and not a copy of either, so that it comes to the question as an outsider.
+        # (With sim.newborn_sensor "inherited", the version used to test probation, a
+        # witness is instead built from the member whose report raised the dispute.)
+        inherited = sim.newborn_sensor == "inherited"
+        choices = self.living()
+        if q.kind == "dispute" and not inherited:
+            sides = {b.lineage.get(p, p) for p in q.parties}
+            outside = [m for m in choices if b.lineage.get(m.name, m.name) not in sides]
+            choices = outside or choices
+        if inherited and q.raised_by and self.member(q.raised_by):
             parent = self.member(q.raised_by)
         else:
-            parent = max(self.living(), key=lambda m: (b.trust(m.name), -m.index))
+            parent = max(choices, key=lambda m: (b.trust(m.name), -m.index))
         m = sim.add_member(name, role, parent, now)
         b.lineage[name] = b.lineage.get(parent.name, parent.name)
         b.set_prior(name, NEWBORN_PRIOR if self.probation else TRUST_PRIOR)
@@ -394,8 +403,8 @@ class Society:
         words = {"witness": "witness", "scout": "scout", "explorer": "explorer"}[role]
         text = f"Born round {now}: {words} {name}, because {q.why}."
         b._post(name, "BORN", q.qid, f"{role}|{text}")
-        self._event("born", text + (f" It was built from {parent.name} and shares its "
-                                    f"sensor." if parent else ""))
+        sensor = ("shares its sensor" if inherited else "has a sensor of its own")
+        self._event("born", text + f" It was built from {parent.name} and {sensor}.")
         return m
 
     # ---- probation --------------------------------------------------------------

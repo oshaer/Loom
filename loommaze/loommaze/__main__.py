@@ -130,6 +130,11 @@ def build_parser() -> argparse.ArgumentParser:
                         "trust 1/3 (off: they count at once, with the founders' 2/3)")
     g.add_argument("--probation-checks", type=int, default=5,
                    help="agreements from others a newborn needs before its word counts")
+    g.add_argument("--newborn-sensor", choices=("fresh", "inherited"), default="fresh",
+                   help="fresh: each newborn gets a sensor of its own, faulty with the same "
+                        "chance as a founder's; inherited: a newborn shares the sensor of "
+                        "the member it was built from, and a witness is built from the "
+                        "member who raised the dispute (the probation stress test)")
     g.add_argument("--dispute-trust", type=float, default=0.6,
                    help="trust both parties need for a contradiction to be a dispute")
     g.add_argument("--silence-window", type=int, default=10,
@@ -212,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
             growth=growth, probation=args.probation, ceiling=args.ceiling,
             probation_checks=args.probation_checks, retire_idle=args.retire_idle,
             silence_window=args.silence_window, surprise_factor=args.surprise_factor,
-            dispute_trust=args.dispute_trust, decay=args.decay, cluster_window=args.cluster_window,
+            dispute_trust=args.dispute_trust, newborn_sensor=args.newborn_sensor, decay=args.decay, cluster_window=args.cluster_window,
             cluster_min=args.cluster_min, created_by=args.created_by,
             created_on=args.created_on, version_note=args.version_note)
         return sim

@@ -282,18 +282,20 @@ def test_a_newborn_moves_nothing_until_others_have_checked_it():
     soc._new_question("dispute", 1, key, key[0], "Ada", ("Ada", "Ben"), (ONE, MUD), "why")
     soc._give_birth(1)
     w = soc.member("W1")
-    assert w.parent == "Ada" and board.weight("W1") == 0 and soc.on_probation("W1")
+    assert w.parent not in ("Ada", "Ben") and board.weight("W1") == 0 and soc.on_probation("W1")
     s, a = key
     w.pos = s
     q_before = dict(board.q)
     sim._report(w, s, a, ONE)
     assert board.q == q_before                            # recorded, moved nothing
     assert board.votes[key]["W1"][0] == ONE               # but it is on record
-    ada = soc.member("Ada")
+    parent = soc.member(w.parent)
     for _ in range(8):                                    # its own original agrees:
-        sim._report(ada, s, a, ONE)                       # that checks nothing
+        sim._report(parent, s, a, ONE)                    # that checks nothing
     assert soc.on_probation("W1")
-    for name in ("Cy", "Dot", "Eve", "Fay", "Gus"):       # five independent checks
+    others = [n for n in ("Ada", "Ben", "Cy", "Dot", "Eve", "Fay", "Gus", "Hal")
+              if n != w.parent][:5]
+    for name in others:                                   # five independent checks
         sim._report(soc.member(name), s, a, ONE)
     assert not soc.on_probation("W1") and board.weight("W1") > 0
 
@@ -310,7 +312,7 @@ def test_probation_off_gives_newborns_the_founders_prior():
 def _false_facts(probation, seed):
     sim = Simulation(Maze(12, 8, seed=seed), n_buggles=8, episodes=30, seed=seed,
                      run_seed=seed, fault="systematic", bias=0.5, seasons=False,
-                     probation=probation, write_log=False)
+                     probation=probation, newborn_sensor="inherited", write_log=False)
     sim.run()
     return sim.board.false_facts_total
 
@@ -319,6 +321,38 @@ def test_probation_stops_copies_from_making_false_facts():
     # The probation experiment, on one small fixed seed: with probation off and the
     # founders' prior, copies of a faulty member back each other up.
     assert _false_facts(probation=False, seed=1) > 3 * max(1, _false_facts(True, seed=1))
+
+
+def test_a_witness_is_built_from_outside_the_dispute():
+    sim, soc, board = society(faulty=2)
+    key = a_move(sim.maze)
+    a, b = sim.faulty_pair[0], next(m.name for m in sim.buggles if not m.faulty)
+    soc._new_question("dispute", 1, key, key[0], a, (a, b), (ONE, MUD), "why")
+    soc._give_birth(1)
+    assert soc.born[0].parent not in (a, b)
+
+
+def test_newborn_sensors_work_as_often_as_founders():
+    sim, soc, board = society(faulty=2)
+    parent = soc.member("Ada")
+    newborns = [sim.add_member(f"W{i}", "witness", parent, 1) for i in range(1, 801)]
+    share = sum(m.faulty for m in newborns) / len(newborns)
+    assert abs(share - 2 / 8) < 0.05                      # about 2 in 8, like the founders
+    assert len({m.sensor for m in newborns}) == len(newborns)     # each its own sensor
+    again = society(faulty=2)[0]
+    assert [again.add_member(f"W{i}", "witness", parent, 1).faulty
+            for i in range(1, 801)] == [m.faulty for m in newborns]   # repeatable
+
+
+def test_inherited_sensors_copy_the_member_who_raised_the_dispute():
+    sim, soc, board = society(faulty=2, newborn_sensor="inherited")
+    key = a_move(sim.maze)
+    bad = sim.faulty_pair[0]
+    good = next(m.name for m in sim.buggles if not m.faulty)
+    soc._new_question("dispute", 1, key, key[0], bad, (bad, good), (ONE, MUD), "why")
+    soc._give_birth(1)
+    w = soc.born[0]
+    assert w.parent == bad and w.faulty and w.sensor == soc.member(bad).sensor
 
 
 # ---- retirement ------------------------------------------------------------------------
