@@ -6,7 +6,8 @@ Markdown, the format GitHub expects. The website needs HTML. This script, run
 by the "Publish web version" workflow each time the site is published:
   1. converts README.md to HTML and wraps it in a page styled like the
      simulation, with a "Run Loom Maze" button: this becomes the site's home page;
-  2. copies the web version (web/index.html) to web/ on the site.
+  2. copies the web versions (web/index.html for version 3, web/v2/index.html
+     for version 2) to web/ on the site.
 Because the home page is made from the README at publishing time, the two never
 disagree. On GitHub, the placeholder YOUR-USERNAME/loom is replaced with the
 real owner and repository name, which GitHub provides as GITHUB_REPOSITORY.
