@@ -108,17 +108,27 @@ The society may create a member for three reasons only, and each makes a member 
   until the errors settle.
 
 At most one member is born each round. When several questions wait, a dispute comes first, then
-a silence, then a surprise. A newborn is built from an existing member and shares its sensor:
-for a dispute, from the member whose report raised it; otherwise from the most trusted member.
-The log records every birth with its reason and evidence, for instance: "Born round 1: witness
-W1, because Eve and Hal, both trusted, disagree about the move from (0,0) east: Eve reported one
-turn, Hal reported 3 turns (mud). It was built from Eve and shares its sensor."
+a silence, then a surprise. A newborn is built from the member the society trusts most. A
+witness is built from the most trusted member outside the dispute, neither one of its two sides
+nor a copy of either, so that it comes to the question as an outsider. Each newborn gets a sensor
+of its own, which works with the same chance as a founder's: with eight founders and two faulty,
+a newborn's sensor is faulty one time in four. Nobody in the society is told which. The log
+records every birth with its reason and evidence, for instance: "Born round 1: witness W1,
+because Eve and Hal, both trusted, disagree about the move from (0,0) east: Eve reported one
+turn, Hal reported 3 turns (mud). It was built from Gus and has a sensor of its own."
+
+An earlier design built a witness from the member whose report raised the dispute, with that
+member's sensor. Early in a run the faulty founders still look trusted, so they raised most of
+the first disputes, and most of the first witnesses came out as faulty copies of them. That
+design is kept as `--newborn-sensor inherited`, because it is the hardest test of probation (see
+the experiments below).
 
 ### Probation
 
-A society that can create members can create members who agree with each other. If a faulty
-member's copies counted at once, they could vote its mistakes into fact. So a newborn starts on
-probation: its reports are recorded and checked, and they move nothing, until other members'
+A society that can create members can create members who agree with each other. If copies of a
+faulty member, sharing its sensor, counted at once, they could vote its mistakes into fact. With
+sensors of their own, newborns rarely agree this way, but probation does not depend on that. A
+newborn starts on probation: its reports are recorded and checked, and they move nothing, until other members'
 reports have agreed with its own five times (`--probation-checks`). Agreement from the member it
 was built from, or from another copy of that member, does not count as a check. A newborn also
 starts from a doubtful record (one agreement and two disagreements), where a founder starts from
@@ -198,43 +208,55 @@ before each change and before the end.
 Recovered
                                         after 30              after 60
   fixed team                  8 of 10, median 14     2 of 10, median 3
-  growing society            8 of 10, median 6.5               0 of 10
-  growing, no probation        7 of 10, median 3     3 of 10, median 5
+  growing society              6 of 10, median 9     1 of 10, median 8
+  growing, no probation       8 of 10, median 10  2 of 10, median 17.5
 
 Excess turns per trip (mean over runs)
                             rounds 25-29  rounds 55-59  rounds 76-80
   fixed team                        76.5           7.7          32.1
-  growing society                   16.6           2.8          27.0
-  growing, no probation             20.7           3.4          17.8
+  growing society                   39.3           4.3          27.3
+  growing, no probation             39.5           4.1          19.7
 
 The society (mean per run)
-                           false facts  births    W    S    E  retired  founders  open Qs
-  fixed team                       1.3     0.0  0.0  0.0  0.0      0.0       0.0      6.1
-  growing society                  3.3    23.0 11.4 10.2  1.4     18.1       1.2      3.2
-  growing, no probation            5.9    23.2 11.4 10.8  1.0     21.2       1.5      1.1
-  (founders: founders retired to make room at the ceiling; open Qs: questions
-  still open at the end of the run)
+                           false facts  births    W    S    E  faulty  retired  founders  open Qs
+  fixed team                       1.3     0.0  0.0  0.0  0.0     0.0      0.0       0.0      6.1
+  growing society                  2.7    21.6 13.2  6.9  1.5     5.9     17.8       2.3      5.5
+  growing, no probation            3.2    23.7 14.3  7.4  2.0     6.1     18.5       3.9      4.5
+  (faulty: newborns whose sensor was faulty; founders: founders retired to make
+  room at the ceiling; open Qs: questions still open at the end of the run)
 ```
 
-Read plainly: the growing society learned the large maze much faster before the first change
-(16.6 extra turns per trip against 76.5 for the fixed team), probably because its witnesses and
-scouts keep exploring while the founders settle on a route. After the first change it recovered in 8 of
-10 runs, as the fixed team did, and in half the time (a median of 6.5 rounds against 14). After
-the second change it did worse: within twenty rounds the growing society never brought its route
-back within two turns of the new fastest trip, while the fixed team did in 2 runs of 10 and the
-society without probation in 3. By the end its founders' trips were still 27 extra turns longer
-than the fastest, close to the fixed team's 32. The cause has not been traced. A likely one is
-that the second season's shortcut lies far from where the team goes, while the society is near
-its ceiling and its explorers are still busy with earlier surprises. Growth also cost accuracy: the growing society accepted 3.3 false facts
-per run against 1.3 for the fixed team, and 5.9 without probation. Recovery after a change is
-the weakest part of this version, and these numbers say so.
+Read plainly: the growing society learned the large maze faster than the fixed team before the
+first change (39.3 extra turns per trip against 76.5), probably because its witnesses and scouts
+keep exploring while the founders settle on a route. After the first change it recovered in 6 of
+10 runs, against 8 for the fixed team, though faster when it did (a median of 9 rounds against
+14). After the second change all three did badly: within the twenty rounds left, the growing
+society brought its route back within two turns of the new fastest trip in 1 run of 10, the fixed
+team in 2. By the end its founders' trips were 27 extra turns longer than the fastest, a little
+better than the fixed team's 32. The cause of the poor second recovery has not been traced. A
+likely one is that the second season's shortcut lies far from where the team goes, while the
+society is near its ceiling and its explorers are still busy with earlier surprises.
+
+Growth cost some accuracy: the growing society accepted 2.7 false facts per run against 1.3 for
+the fixed team, and 3.2 without probation. About one newborn in four drew a faulty sensor (5.9 of
+21.6 per run), as intended.
+
+These results are for the current design, where newborns get sensors of their own. An earlier
+design, where a witness was a copy of the member who raised the dispute, learned faster before
+the first change (16.6 extra turns per trip) and recovered from it in 8 of 10 runs, but accepted
+more false facts (3.3 per run, and 5.9 without probation), and most of its first witnesses were
+faulty copies of the faulty founders. Recovery after a change is the weakest part of this version,
+and these numbers say so.
 
 **Experiment 2: probation.** This is the test of whether created members who agree with each
 other can make false claims into facts. With the default faulty sensors, which garble at random,
 copies of a faulty member disagree with each other as often as with anyone else, so there is
 nothing for them to agree on. This experiment therefore gives the faulty pair systematic faults
 (`--fault systematic --bias 0.5`): on half the squares they always misread mud and always see a
-dead end, and their copies share those mistakes. Eight small mazes, 30 rounds, no seasons.
+dead end. The growing societies here use `--newborn-sensor inherited`: each witness is a copy of
+the member who raised the dispute and shares its sensor, so copies of the faulty founders share
+their mistakes. This is a stress test; by default newborns get sensors of their own. Eight small
+mazes, 30 rounds, no seasons.
 
 ```
                              first false fact  by round 10  in 30 rounds  births
@@ -345,6 +367,7 @@ python -m loommaze --size medium                 # 20x12 maze, 50 rounds, season
 python -m loommaze                               # large 30x18 maze, 80 rounds, seasons at 30 and 60
 python -m loommaze --seed 4 --run-seed 7         # repeat a run exactly, faulty pair included
 python -m loommaze --probation off               # newborns count at once
+python -m loommaze --newborn-sensor inherited    # newborns share their parent's sensor
 python -m loommaze --seasons 4                   # four changes, spread evenly over the run
 python -m loommaze --growth off --seasons 0      # a fixed team in a fixed maze
 python -m loommaze --constitution                # print the constitution

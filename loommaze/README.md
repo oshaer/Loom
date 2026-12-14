@@ -12,6 +12,7 @@ python -m loommaze --size medium               # 20x12 maze, 50 rounds, seasons 
 python -m loommaze                             # large 30x18 maze, 80 rounds, seasons at 30 and 60
 python -m loommaze --seed 4 --run-seed 7       # repeat a run exactly, faulty pair included
 python -m loommaze --probation off             # newborns count at once
+python -m loommaze --newborn-sensor inherited  # newborns share their parent's sensor
 python -m loommaze --seasons 4                 # four changes, spread evenly over the run
 python -m loommaze --growth off --seasons 0    # a fixed team in a fixed maze
 python -m loommaze --constitution              # print the constitution
@@ -27,6 +28,7 @@ python -m pytest -q                            # the tests
 | Dated reports; older ones count for less | `board.py`, `report` | `--decay` |
 | A changed world (clustered disagreement) or a faulty sensor (scattered disagreement) | `board.py`, `review` | `--cluster-window`, `--cluster-min` |
 | Births for a dispute (witness W), a silence (scout S) or a surprise (explorer E), one a round | `society.py`, `_open_questions`, `_give_birth` | `--growth`, `--dispute-trust`, `--silence-window`, `--surprise-factor` |
+| Each newborn has a sensor of its own, faulty with the founders' chance; a witness is built from a member outside the dispute | `sim.py`, `add_member`; `society.py`, `_birth` | `--newborn-sensor` |
 | Probation: a newborn's word counts for nothing until checked by others | `society.py`, `confirm`; `board.py` | `--probation`, `--probation-checks` |
 | Retirement when idle and the question is closed; never for disagreeing | `society.py`, `can_retire` | `--retire-idle` |
 | A ceiling on the society's size | `society.py`, `_make_room` | `--ceiling` |
