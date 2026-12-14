@@ -324,12 +324,16 @@ itself may change.
    majority is right. Loom keeps the minority. No member is retired for disagreeing or for low
    trust, and its reports stay on record, because after the world changes the dissenter is
    sometimes the only member who is right.
-7. **An ordered constitution.** Weld and Etzioni had taken Asimov's First Law of Robotics as a call
-   to arms for planners that must not cause harm [19], and Shoham and Tennenholtz had shown how
-   social laws, designed in advance, can keep artificial agents out of each other's way [14].
-   Minsky had argued that much of what experts know is knowing what not to do [10]. Loom writes its
-   limits as six ranked articles, checks every action against them in order, and logs every block
-   with the article that made it.
+7. **A constitution for a society that grows.** Weld and Etzioni had taken Asimov's First Law of
+   Robotics as a call to arms for planners that must not cause harm [19], and Shoham and
+   Tennenholtz had shown how social laws, designed in advance, can keep a fixed group of agents
+   out of each other's way [14]. Minsky had argued that much of what experts know is knowing what
+   not to do [10]. Loom's constitution binds a society that creates its own members: it limits
+   when the society may grow and how large it may become, and it binds members not yet born. Its
+   six articles are ranked, every action is checked against them in order, and every block is
+   logged with the article that made it. Several of the contributions above are its articles at
+   work: the explanations follow from Article 3, probation and the protection of dissent from
+   Article 5. Article 1 gives the people who run Loom the right to stop it with its record whole.
 8. **Explanation for readers outside the field.** Expert systems of the 1980s had made explanation
    part of AI, justifying their advice by describing how it was derived [16]. Learning systems
    rarely offered a comparable account, because what they learned was held in tables of numbers.
