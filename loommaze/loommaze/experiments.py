@@ -12,10 +12,12 @@ It takes a few minutes on a laptop. Two experiments:
    a growing society without probation.
 2. PROBATION. Can a society that creates members be taken over by copies of a
    faulty one? Small mazes, no seasons, faulty sensors that are wrong the same way
-   every time (a "systematic" fault), so copies agree with each other. Four boards:
-   the naive board of version 2, the fixed team, the growing society, and the
-   growing society without probation, whose newborns start with the founders'
-   prior.
+   every time (a "systematic" fault), so copies agree with each other. The growing
+   societies here copy their newborns' sensors (newborn_sensor "inherited"), with
+   witnesses copied from the member who raised the dispute: a stress test, since
+   by default newborns get sensors of their own. Four boards: the naive board of
+   version 2, the fixed team, the growing society, and the growing society without
+   probation, whose newborns start with the founders' prior.
 
 The numbers printed are the numbers the README quotes. Use --runs to do fewer or
 more runs, and --random to draw fresh faulty pairs instead of the fixed list.
@@ -63,6 +65,7 @@ def one_season_run(maze_seed: int, run_seed: int, **kw) -> dict:
         "false": sim.board.false_facts_total,
         "born": len(soc.born),
         "born_roles": [m.role for m in soc.born],
+        "born_faulty": sum(m.faulty for m in soc.born),
         "retired": len(soc.retired),
         "retired_founders": sum(m.role == "founder" for m in soc.retired),
         "open": len(soc.open_questions()),
@@ -108,16 +111,17 @@ def seasons_table(runs: list[tuple[int, int]], out=sys.stdout) -> dict:
                                    for i in range(3)) + "\n")
     w("\nThe society (mean per run)\n")
     w(f"  {'':24}{'false facts':>12}{'births':>8}{'W':>5}{'S':>5}{'E':>5}"
-      f"{'retired':>9}{'founders':>10}{'open Qs':>9}\n")
+      f"{'faulty':>8}{'retired':>9}{'founders':>10}{'open Qs':>9}\n")
     for name, rows in results.items():
         roles = lambda role: _mean([r["born_roles"].count(role) for r in rows])
         w(f"  {name:24}{_mean([r['false'] for r in rows]):>12}"
           f"{_mean([r['born'] for r in rows]):>8}{roles('witness'):>5}{roles('scout'):>5}"
-          f"{roles('explorer'):>5}{_mean([r['retired'] for r in rows]):>9}"
+          f"{roles('explorer'):>5}{_mean([r['born_faulty'] for r in rows]):>8}"
+          f"{_mean([r['retired'] for r in rows]):>9}"
           f"{_mean([r['retired_founders'] for r in rows]):>10}"
           f"{_mean([r['open'] for r in rows]):>9}\n")
-    w("  (founders: founders retired to make room at the ceiling; open Qs: questions\n"
-      "  still open at the end of the run)\n\n")
+    w("  (faulty: newborns whose sensor was faulty; founders: founders retired to make\n"
+      "  room at the ceiling; open Qs: questions still open at the end of the run)\n\n")
     return results
 
 
@@ -145,8 +149,8 @@ def one_probation_run(seed: int, trust: bool = True, **kw) -> dict:
 PROBATION_CONDITIONS = [
     ("naive board (version 2)", dict(trust=False, growth=False)),
     ("fixed team", dict(growth=False)),
-    ("growing society", dict(growth=True, probation=True)),
-    ("growing, no probation", dict(growth=True, probation=False)),
+    ("growing society", dict(growth=True, probation=True, newborn_sensor="inherited")),
+    ("growing, no probation", dict(growth=True, probation=False, newborn_sensor="inherited")),
 ]
 
 
@@ -157,7 +161,9 @@ def probation_table(seeds: list[int], out=sys.stdout) -> dict:
     w = out.write
     w(f"Experiment 2: probation. {len(seeds)} small mazes (12 by 8, 30 rounds, no\n"
       f"seasons). Two founders have systematic faults: on half the squares they always\n"
-      f"misread mud and always see a dead end, so copies of them agree with them.\n\n")
+      f"misread mud and always see a dead end. In this stress test, newborns copy the\n"
+      f"sensor of the member they are built from, and a witness is built from the member\n"
+      f"who raised the dispute, so copies of a faulty member agree with it.\n\n")
     w(f"  {'':26}{'first false fact':>17}{'by round 10':>13}{'in 30 rounds':>14}"
       f"{'births':>8}\n")
     for name, rows in results.items():
